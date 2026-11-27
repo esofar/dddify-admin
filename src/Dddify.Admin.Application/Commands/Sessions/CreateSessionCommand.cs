@@ -58,7 +58,7 @@ public class CreateSessionCommandHandler(
             command.SignedInAt,
             cancellationToken);
 
-        activeSession?.Revoke("replaced_by_new_login", command.SignedInAt);
+        activeSession?.Revoke(RevocationReason.Replaced, command.SignedInAt);
 
         var session = new Session(
             guidGenerator.Create(),

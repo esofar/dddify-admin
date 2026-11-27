@@ -19,6 +19,8 @@ public class AuthControllerTests
 {
     [Theory]
     [InlineData("ExchangeRefreshToken", "api/v1/auth/token/exchange")]
+    [InlineData("Logout", "api/v1/auth/logout")]
+    [InlineData("LogoutAll", "api/v1/auth/logout/all")]
     public async Task Auth_Action_Maps_To_The_Named_Post_Route(string endpointName, string path)
     {
         var builder = WebApplication.CreateBuilder();
@@ -34,6 +36,40 @@ public class AuthControllerTests
 
         Assert.Equal(path, endpoint.RoutePattern.RawText);
         Assert.Equal("POST", Assert.Single(endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Logout_Sends_The_Scoped_Command_Before_Clearing_The_Cookie(bool allDevices)
+    {
+        var userId = Guid.NewGuid();
+        var context = new DefaultHttpContext();
+        context.Request.Headers["X-Device-Id"] = "current-device";
+        object expectedCommand = allDevices
+            ? new LogoutAllDevicesCommand(userId)
+            : new LogoutCurrentDeviceCommand(userId, "current-device");
+        var sender = Stub<ISender>((method, args) =>
+        {
+            Assert.Equal("Send", method.Name);
+            Assert.Equal(expectedCommand, args![0]);
+            Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
+            return Task.CompletedTask;
+        });
+        var currentUser = Stub<ICurrentUser>((method, _) => method.Name == "get_Id"
+            ? userId.ToString()
+            : throw new InvalidOperationException(method.Name));
+        var clock = Stub<IClock>((method, _) => throw new InvalidOperationException(method.Name));
+        var controller = new AuthController(sender, clock, currentUser)
+        {
+            ControllerContext = new ControllerContext { HttpContext = context }
+        };
+
+        await (allDevices ? controller.LogoutAllAsync(default) : controller.LogoutAsync(default));
+
+        var cookie = Assert.Single(context.Response.GetTypedHeaders().SetCookie!);
+        Assert.Equal("__Host-refresh_token", cookie.Name.Value);
+        Assert.Equal(string.Empty, cookie.Value.Value);
     }
 
     [Theory]

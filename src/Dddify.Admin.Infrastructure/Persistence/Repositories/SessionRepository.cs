@@ -34,7 +34,7 @@ public class SessionRepository(ApplicationDbContext context)
                 cancellationToken);
     }
 
-    public async Task RevokeUserSessionsAsync(Guid userId, string reason, DateTimeOffset now, CancellationToken cancellationToken = default)
+    public async Task RevokeActiveSessionsAsync(Guid userId, RevocationReason reason, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         var sessions = await GetActiveSessionsAsync(userId, now, cancellationToken);
 
@@ -44,7 +44,7 @@ public class SessionRepository(ApplicationDbContext context)
         }
     }
 
-    public async Task RevokeUserDeviceSessionAsync(Guid userId, string deviceId, string reason, DateTimeOffset now, CancellationToken cancellationToken = default)
+    public async Task RevokeActiveSessionsAsync(Guid userId, string deviceId, RevocationReason reason, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         var session = await GetActiveSessionAsync(userId, deviceId, now, cancellationToken);
 

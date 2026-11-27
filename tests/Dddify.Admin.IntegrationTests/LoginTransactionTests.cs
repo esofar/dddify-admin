@@ -13,6 +13,7 @@ using Dddify.Admin.Infrastructure.Identifiers;
 using Dddify.Admin.Infrastructure.Persistence;
 using Dddify.Admin.Infrastructure.Persistence.Repositories;
 using Dddify.Admin.Infrastructure.Security;
+using Dddify.Messaging.Commands;
 using MediatR;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -109,6 +110,92 @@ public class LoginTransactionTests
             Assert.Equal(lastLogin, newSession.LastSeenAt);
             Assert.Equal(refreshTokenHash, newSession.RefreshTokenHash);
             Assert.Null(newSession.RevokedAt);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Logout_Commits_Only_The_Requested_Scope_Or_Rolls_Back_On_Failure(
+        bool allDevices, bool rejectSecondRevocation)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var services = CreateServices(connection);
+        var userId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        Session CreateSession(Guid ownerId, string deviceId, DateTimeOffset? expiresAt = null) =>
+            new(Guid.NewGuid(), ownerId, deviceId, "browser", null, null, Guid.NewGuid().ToString("N"),
+                expiresAt ?? now.AddDays(7), now, true);
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            db.Sessions.AddRange(
+                CreateSession(userId, DeviceId),
+                CreateSession(userId, DeviceId),
+                CreateSession(userId, "other-device"),
+                CreateSession(userId, DeviceId, expiresAt: now.AddDays(-1)),
+                CreateSession(otherUserId, DeviceId));
+            await db.SaveChangesAsync();
+
+            if (rejectSecondRevocation)
+            {
+                await db.Database.ExecuteSqlRawAsync("""
+                    CREATE TRIGGER reject_second_revocation BEFORE UPDATE ON sys_session
+                    WHEN (SELECT COUNT(*) FROM sys_session WHERE RevokedAt IS NOT NULL) = 1
+                    BEGIN
+                        SELECT RAISE(ABORT, 'second revocation rejected');
+                    END;
+                    """);
+            }
+        }
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+            ICommand command = allDevices
+                ? new LogoutAllDevicesCommand(userId)
+                : new LogoutCurrentDeviceCommand(userId, DeviceId);
+
+            if (rejectSecondRevocation)
+            {
+                var error = await Assert.ThrowsAsync<DbUpdateException>(() => sender.Send(command));
+                Assert.Contains("second revocation rejected", Assert.IsType<SqliteException>(error.InnerException).Message);
+            }
+            else
+            {
+                await sender.Send(command);
+            }
+        }
+
+        await using var resultScope = services.CreateAsyncScope();
+        var resultDb = resultScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var revokedSessions = await resultDb.Sessions.Where(s => s.RevokedAt != null).ToListAsync();
+
+        if (rejectSecondRevocation)
+        {
+            Assert.Empty(revokedSessions);
+        }
+        else if (allDevices)
+        {
+            Assert.Equal(3, revokedSessions.Count);
+            Assert.All(revokedSessions, session =>
+            {
+                Assert.Equal(userId, session.UserId);
+                Assert.Equal(RevocationReason.LogoutAll, session.RevokedReason);
+            });
+        }
+        else
+        {
+            var session = Assert.Single(revokedSessions);
+            Assert.Equal(userId, session.UserId);
+            Assert.Equal(DeviceId, session.DeviceId);
+            Assert.Equal(RevocationReason.Logout, session.RevokedReason);
         }
     }
 

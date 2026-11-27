@@ -1,7 +1,7 @@
 namespace Dddify.Admin.Domain.Aggregates.Sessions;
 
 /// <summary>
-/// 用户会话聚合根。
+/// 会话聚合根。
 /// </summary>
 public class Session : AggregateRoot<Guid>
 {
@@ -10,7 +10,6 @@ public class Session : AggregateRoot<Guid>
     public const int MaxIpAddressLength = 45;
     public const int MaxUserAgentLength = 500;
     public const int MaxRefreshTokenHashLength = 88;
-    public const int MaxRevokedReasonLength = 100;
 
     /// <summary>
     /// 用户ID。
@@ -70,7 +69,7 @@ public class Session : AggregateRoot<Guid>
     /// <summary>
     /// 撤销原因。
     /// </summary>
-    public string? RevokedReason { get; private set; }
+    public RevocationReason? RevokedReason { get; private set; }
 
     private Session() { }
 
@@ -121,11 +120,16 @@ public class Session : AggregateRoot<Guid>
         LastSeenAt = now;
     }
 
-    public void Revoke(string reason, DateTimeOffset now)
+    public void Revoke(RevocationReason reason, DateTimeOffset now)
     {
         if (RevokedAt is not null)
         {
             return;
+        }
+
+        if (reason == RevocationReason.Unknown || !Enum.IsDefined(reason))
+        {
+            throw new ArgumentOutOfRangeException(nameof(reason), reason, "A known revocation reason is required.");
         }
 
         RevokedAt = now;

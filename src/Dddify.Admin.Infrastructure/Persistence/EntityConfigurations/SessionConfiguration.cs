@@ -46,9 +46,6 @@ public class SessionConfiguration : IEntityTypeConfiguration<SessionEntity>
 
         builder.Property(s => s.LastSeenAt);
         builder.Property(s => s.RevokedAt);
-
-        builder.Property(s => s.RevokedReason)
-            .HasMaxLength(SessionEntity.MaxRevokedReasonLength);
     }
 
     private static void ConfigureIndexes(EntityTypeBuilder<SessionEntity> builder)

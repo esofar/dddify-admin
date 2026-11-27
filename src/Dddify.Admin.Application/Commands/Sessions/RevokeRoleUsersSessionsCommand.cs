@@ -4,7 +4,7 @@ namespace Dddify.Admin.Application.Commands.Sessions;
 
 public record RevokeRoleUsersSessionsCommand(
     Guid RoleId,
-    string Reason) : ICommand;
+    RevocationReason Reason) : ICommand;
 
 public class RevokeRoleUsersSessionsCommandValidator : AbstractValidator<RevokeRoleUsersSessionsCommand>
 {
@@ -14,8 +14,8 @@ public class RevokeRoleUsersSessionsCommandValidator : AbstractValidator<RevokeR
             .NotEmpty();
 
         RuleFor(c => c.Reason)
-            .NotEmpty()
-            .MaximumLength(Session.MaxRevokedReasonLength);
+            .IsInEnum()
+            .NotEqual(RevocationReason.Unknown);
     }
 }
 
@@ -31,7 +31,7 @@ public class RevokeRoleUsersSessionsCommandHandler(
 
         foreach (var user in users)
         {
-            await sessionRepository.RevokeUserSessionsAsync(
+            await sessionRepository.RevokeActiveSessionsAsync(
                 user.Id,
                 command.Reason,
                 now,

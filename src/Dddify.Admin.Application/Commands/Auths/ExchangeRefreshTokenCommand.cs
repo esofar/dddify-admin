@@ -38,7 +38,7 @@ public class ExchangeRefreshTokenCommandHandler(
 
         if (session.MatchesPreviousToken(refreshTokenHash))
         {
-            await sessionRepository.RevokeUserSessionsAsync(session.UserId, "refresh_token_reuse_detected", now, cancellationToken);
+            await sessionRepository.RevokeActiveSessionsAsync(session.UserId, RevocationReason.RefreshTokenReuse, now, cancellationToken);
             throw new SessionRefreshTokenReusedException(session.UserId);
         }
 

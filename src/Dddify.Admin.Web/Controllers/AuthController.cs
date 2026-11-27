@@ -109,7 +109,7 @@ public class AuthController(
         var deviceId = HttpContext.GetDeviceId();
 
         await sender.Send(
-            new LogoutCommand(currentUser.GetIdAsGuid(), deviceId),
+            new LogoutCurrentDeviceCommand(currentUser.GetIdAsGuid(), deviceId),
             cancellationToken);
 
         HttpContext.DeleteRefreshTokenCookie();
@@ -125,7 +125,7 @@ public class AuthController(
     public async Task LogoutAllAsync(CancellationToken cancellationToken)
     {
         await sender.Send(
-            new LogoutCommand(currentUser.GetIdAsGuid()),
+            new LogoutAllDevicesCommand(currentUser.GetIdAsGuid()),
             cancellationToken);
 
         HttpContext.DeleteRefreshTokenCookie();

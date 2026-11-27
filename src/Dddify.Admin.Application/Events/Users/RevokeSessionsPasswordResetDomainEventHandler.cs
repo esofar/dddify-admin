@@ -1,4 +1,5 @@
 using Dddify.Admin.Application.Commands.Sessions;
+using Dddify.Admin.Domain.Aggregates.Sessions;
 using Dddify.Admin.Domain.Events.Users;
 
 namespace Dddify.Admin.Application.Events.Users;
@@ -9,7 +10,7 @@ public class RevokeSessionsPasswordResetDomainEventHandler(
     public async Task Handle(UserPasswordResetDomainEvent @event, CancellationToken cancellationToken)
     {
         await sender.Send(
-            new RevokeUserSessionsCommand(@event.UserId, "password_reset"),
+            new RevokeUserSessionsCommand(@event.UserId, RevocationReason.PasswordReset),
             cancellationToken);
     }
 }
