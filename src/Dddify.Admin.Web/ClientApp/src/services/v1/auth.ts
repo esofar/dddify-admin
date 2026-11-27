@@ -63,9 +63,9 @@ export async function logoutAll(options?: { [key: string]: any }) {
   });
 }
 
-/** 刷新访问令牌。 POST /api/v1/auth/token/refresh */
-export async function refreshToken(options?: { [key: string]: any }) {
-  return request<API.ApiResultOfstring>("/api/v1/auth/token/refresh", {
+/** 使用当前刷新令牌换取新的访问令牌，并轮换刷新令牌。 POST /api/v1/auth/token/exchange */
+export async function exchangeRefreshToken(options?: { [key: string]: any }) {
+  return request<API.ApiResultOfstring>("/api/v1/auth/token/exchange", {
     method: "POST",
     ...(options || {}),
   });

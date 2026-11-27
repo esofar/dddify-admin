@@ -5,8 +5,11 @@ using Dddify.Admin.Web.Requests.Auths;
 using Dddify.Timing;
 using Dddify.Users;
 using MediatR;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Reflection;
 
@@ -15,12 +18,31 @@ namespace Dddify.Admin.IntegrationTests;
 public class AuthControllerTests
 {
     [Theory]
+    [InlineData("ExchangeRefreshToken", "api/v1/auth/token/exchange")]
+    public async Task Auth_Action_Maps_To_The_Named_Post_Route(string endpointName, string path)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddControllers().AddApplicationPart(typeof(AuthController).Assembly);
+        await using var app = builder.Build();
+        app.MapControllers();
+
+        var endpoints = ((IEndpointRouteBuilder)app).DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>();
+        var endpoint = Assert.Single(endpoints, route =>
+            route.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == endpointName);
+
+        Assert.Equal(path, endpoint.RoutePattern.RawText);
+        Assert.Equal("POST", Assert.Single(endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods));
+    }
+
+    [Theory]
     [InlineData("password", true)]
     [InlineData("password", false)]
     [InlineData("verification-code", true)]
     [InlineData("verification-code", false)]
-    [InlineData("refresh", true)]
-    [InlineData("refresh", false)]
+    [InlineData("exchange", true)]
+    [InlineData("exchange", false)]
     public async Task Authentication_Uses_Lifetime_From_Command_Result_For_Cookies(string flow, bool persistent)
     {
         var now = new DateTimeOffset(2026, 10, 31, 0, 0, 0, TimeSpan.Zero);
@@ -33,7 +55,7 @@ public class AuthControllerTests
         {
             "password" => typeof(LoginWithPasswordCommand),
             "verification-code" => typeof(LoginWithVerificationCodeCommand),
-            _ => typeof(RefreshTokenCommand)
+            _ => typeof(ExchangeRefreshTokenCommand)
         };
         var sender = Stub<ISender>((method, args) =>
         {
@@ -66,7 +88,7 @@ public class AuthControllerTests
                 new PasswordLoginRequest("member@example.com", "password", "device", "browser", persistent), default),
             "verification-code" => await controller.LoginWithVerificationCodeAsync(
                 new VerificationCodeLoginRequest("member@example.com", "012345", "device", "browser", persistent), default),
-            _ => await controller.RefreshTokenAsync(default)
+            _ => await controller.ExchangeRefreshTokenAsync(default)
         };
 
         Assert.Equal("access-token", token);

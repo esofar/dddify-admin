@@ -2,7 +2,7 @@ import type { RequestOptions } from '@@/plugin-request/request';
 import { getIntl, history, request } from '@umijs/max';
 import { message } from 'antd';
 import { getFingerprint } from '@/hooks/useFingerprint';
-import { refreshToken as requestRefreshToken } from '@/services/v1/auth';
+import { exchangeRefreshToken } from '@/services/v1/auth';
 
 const AUTHORIZATION_HEADER = 'Authorization';
 const DEVICE_ID_HEADER = 'X-Device-Id';
@@ -13,7 +13,7 @@ const TOKEN_WHITELIST = [
   '/api/v1/auth/login/verification-code/send',
   '/api/v1/auth/login/sms',
   '/api/v1/auth/login/sms-code',
-  '/api/v1/auth/token/refresh',
+  '/api/v1/auth/token/exchange',
 ];
 
 const HTTP_ERROR_MESSAGE_MAP: Record<number, string> = {
@@ -79,7 +79,7 @@ async function refreshAccessToken(): Promise<API.ApiResultOfstring> {
       try {
         const { deviceId } = await getFingerprint();
 
-        return await requestRefreshToken({
+        return await exchangeRefreshToken({
           headers: {
             [DEVICE_ID_HEADER]: deviceId,
           },

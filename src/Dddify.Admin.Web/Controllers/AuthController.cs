@@ -74,22 +74,22 @@ public class AuthController(
     }
 
     /// <summary>
-    /// 刷新访问令牌并轮换刷新令牌。
+    /// 使用当前刷新令牌换取新的访问令牌，并轮换刷新令牌。
     /// </summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>访问令牌。</returns>
     /// <remarks>需携带刷新令牌 Cookie 和 X-Device-Id 请求头。</remarks>
     [AllowAnonymous]
-    [HttpPost("token/refresh", Name = "RefreshToken")]
+    [HttpPost("token/exchange", Name = "ExchangeRefreshToken")]
     [ProducesResponseType<ApiResult<string>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiResultWithErrors>(StatusCodes.Status400BadRequest)]
-    public async Task<string> RefreshTokenAsync(CancellationToken cancellationToken)
+    public async Task<string> ExchangeRefreshTokenAsync(CancellationToken cancellationToken)
     {
         var refreshToken = HttpContext.GetRefreshTokenCookie();
         var deviceId = HttpContext.GetDeviceId();
 
         var result = await sender.Send(
-            new RefreshTokenCommand(refreshToken, deviceId),
+            new ExchangeRefreshTokenCommand(refreshToken, deviceId),
             cancellationToken);
 
         HttpContext.AppendRefreshTokenCookie(result.RefreshToken, result.IsPersistent, result.RefreshTokenDays, clock);

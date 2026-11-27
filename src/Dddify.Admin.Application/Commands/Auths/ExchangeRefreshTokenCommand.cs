@@ -4,13 +4,13 @@ using Dddify.Admin.Domain.Aggregates.Sessions;
 
 namespace Dddify.Admin.Application.Commands.Auths;
 
-public record RefreshTokenCommand(
+public record ExchangeRefreshTokenCommand(
     string RefreshToken,
     string DeviceId) : ICommand<TokenPairDto>;
 
-public class RefreshTokenCommandValidator : AbstractValidator<RefreshTokenCommand>
+public class ExchangeRefreshTokenCommandValidator : AbstractValidator<ExchangeRefreshTokenCommand>
 {
-    public RefreshTokenCommandValidator()
+    public ExchangeRefreshTokenCommandValidator()
     {
         RuleFor(v => v.RefreshToken)
             .NotEmpty();
@@ -21,13 +21,13 @@ public class RefreshTokenCommandValidator : AbstractValidator<RefreshTokenComman
     }
 }
 
-public class RefreshTokenCommandHandler(
+public class ExchangeRefreshTokenCommandHandler(
     ISessionRepository sessionRepository,
     IAccessTokenService accessTokenService,
     IRefreshTokenService refreshTokenService,
-    IClock clock) : ICommandHandler<RefreshTokenCommand, TokenPairDto>
+    IClock clock) : ICommandHandler<ExchangeRefreshTokenCommand, TokenPairDto>
 {
-    public async Task<TokenPairDto> Handle(RefreshTokenCommand command, CancellationToken cancellationToken)
+    public async Task<TokenPairDto> Handle(ExchangeRefreshTokenCommand command, CancellationToken cancellationToken)
     {
         var refreshTokenHash = refreshTokenService.Hash(command.RefreshToken);
 
