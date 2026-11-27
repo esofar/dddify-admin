@@ -13,10 +13,10 @@ public class RoleRepository(ApplicationDbContext context) : RepositoryBase<Appli
             .FirstOrDefaultAsync(r => r.Id == roleId, cancellationToken);
     }
 
-    public async Task<bool> IsNameUniqueAsync(string name, Guid? excludeRoleId = null)
+    public async Task<bool> IsNameUniqueAsync(string name, Guid? excludeRoleId = null, CancellationToken cancellationToken = default)
     {
         return !await _context.Roles
             .WhereIf(excludeRoleId != null, c => c.Id != excludeRoleId)
-            .AnyAsync(user => user.Name == name);
+            .AnyAsync(user => user.Name == name, cancellationToken);
     }
 }

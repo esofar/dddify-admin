@@ -43,7 +43,9 @@ public class LoginWithPasswordCommandHandler(
 {
     public async Task<TokenPairDto> Handle(LoginWithPasswordCommand command, CancellationToken cancellationToken)
     {
-        var user = await userRepository.GetByEmailAsync(command.Email.Trim().ToLowerInvariant());
+        var email = command.Email.Trim().ToLowerInvariant();
+
+        var user = await userRepository.GetByEmailAsync(email, cancellationToken);
 
         if (user is null || !passwordHasher.Verify(command.Password, user.PasswordHash))
         {

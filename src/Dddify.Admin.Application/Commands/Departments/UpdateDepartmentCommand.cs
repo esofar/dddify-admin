@@ -49,7 +49,7 @@ public class UpdateDepartmentCommandHandler(IDepartmentRepository departmentRepo
         var department = await departmentRepository.GetAsync(command.Id, cancellationToken)
             ?? throw new DepartmentNotFoundException(command.Id);
 
-        if (!await departmentRepository.IsNameUniqueAsync(command.Name, command.ParentId, command.Id))
+        if (!await departmentRepository.IsNameUniqueAsync(command.Name, command.ParentId, command.Id, cancellationToken))
         {
             throw new DepartmentNameAlreadyExistsException(command.Name);
         }

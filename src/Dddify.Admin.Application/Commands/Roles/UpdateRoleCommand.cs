@@ -37,7 +37,7 @@ public class UpdateRoleCommandHandler(IRoleRepository roleRepository) : IRequest
         var role = await roleRepository.GetAsync(command.Id, cancellationToken)
             ?? throw new RoleNotFoundException(command.Id);
 
-        if (!await roleRepository.IsNameUniqueAsync(command.Name, role.Id))
+        if (!await roleRepository.IsNameUniqueAsync(command.Name, role.Id, cancellationToken))
         {
             throw new RoleNameDuplicateException(command.Name);
         }

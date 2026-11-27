@@ -27,15 +27,16 @@ public class SendEmailVerificationCodeCommandHandler(
         var email = command.Email.Trim().ToLowerInvariant();
         // 未注册和禁用账号使用相同响应与限流规则。
         var code = await codeService.CreateAsync(email, command.IpAddress, cancellationToken);
-        var user = await userRepository.GetByEmailAsync(email);
-        if (user is null || user.Status != UserStatus.Enabled)
-        {
-            await codeService.RemoveAsync(email, code.Value, cancellationToken);
-            return;
-        }
 
         try
         {
+            var user = await userRepository.GetByEmailAsync(email, cancellationToken);
+            if (user is null || user.Status != UserStatus.Enabled)
+            {
+                await codeService.RemoveAsync(email, code.Value, cancellationToken);
+                return;
+            }
+
             await emailSender.SendAsync(
                 new EmailMessage(
                     user.Email,

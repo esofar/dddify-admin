@@ -36,12 +36,12 @@ public class CreatePermissionCommandHandler(IPermissionRepository permissionRepo
 {
     public async Task Handle(CreatePermissionCommand command, CancellationToken cancellationToken)
     {
-        if (!await permissionRepository.IsCodeUniqueAsync(command.Code))
+        if (!await permissionRepository.IsCodeUniqueAsync(command.Code, cancellationToken: cancellationToken))
         {
             throw new PermissionCodeAlreadyExistsException(command.Code);
         }
 
-        if (!await permissionRepository.IsNameUniqueAsync(command.Name, command.ParentId))
+        if (!await permissionRepository.IsNameUniqueAsync(command.Name, command.ParentId, cancellationToken: cancellationToken))
         {
             throw new PermissionNameAlreadyExistsException(command.Name);
         }

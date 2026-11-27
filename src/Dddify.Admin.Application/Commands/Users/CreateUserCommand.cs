@@ -78,12 +78,12 @@ public class CreateUserCommandHandler(
 {
     public async Task Handle(CreateUserCommand command, CancellationToken cancellationToken)
     {
-        if (!await userRepository.IsEmailUniqueAsync(command.Email))
+        if (!await userRepository.IsEmailUniqueAsync(command.Email, cancellationToken: cancellationToken))
         {
             throw new UserEmailDuplicateException(command.Email);
         }
 
-        if (!await userRepository.IsPhoneNumberUniqueAsync(command.PhoneNumber))
+        if (!await userRepository.IsPhoneNumberUniqueAsync(command.PhoneNumber, cancellationToken: cancellationToken))
         {
             throw new UserPhoneNumberDuplicateException(command.PhoneNumber);
         }

@@ -29,7 +29,7 @@ public class CreateRoleCommandHandler(IRoleRepository roleRepository, IGuidGener
 {
     public async Task Handle(CreateRoleCommand command, CancellationToken cancellationToken)
     {
-        if (!await roleRepository.IsNameUniqueAsync(command.Name))
+        if (!await roleRepository.IsNameUniqueAsync(command.Name, cancellationToken: cancellationToken))
         {
             throw new RoleNameDuplicateException(command.Name);
         }

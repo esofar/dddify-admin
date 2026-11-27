@@ -59,7 +59,7 @@ public class EmailLoginTests
                 Assert.False(message.IsHtml);
                 Assert.Equal(cancellation.Token, Assert.IsType<CancellationToken>(args[1]));
                 return Task.CompletedTask;
-            }));
+            }), cancellation.Token);
 
         await handler.Handle(new SendEmailVerificationCodeCommand(" MEMBER@example.com ", "127.0.0.1"), cancellation.Token);
         Assert.Equal("member@example.com", storedEmail);
@@ -106,6 +106,41 @@ public class EmailLoginTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             handler.Handle(new SendEmailVerificationCodeCommand("member@example.com", null), default));
+        Assert.True(removed);
+    }
+
+    [Fact]
+    public async Task Cancelled_User_Lookup_Removes_The_Unsent_Code()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var removed = false;
+        var repository = Stub<IUserRepository>((method, args) =>
+        {
+            Assert.Equal("GetByEmailAsync", method);
+            Assert.Equal(cancellation.Token, Assert.IsType<CancellationToken>(args![1]));
+            cancellation.Cancel();
+            return Task.FromCanceled<User?>(cancellation.Token);
+        });
+        var codes = Stub<IEmailVerificationCodeService>((method, args) =>
+        {
+            if (method == "CreateAsync")
+            {
+                return Task.FromResult(new GeneratedEmailVerificationCode("012345", 5));
+            }
+
+            Assert.Equal("RemoveAsync", method);
+            Assert.Equal("member@example.com", args![0]);
+            Assert.Equal("012345", args[1]);
+            Assert.Equal(CancellationToken.None, Assert.IsType<CancellationToken>(args[2]));
+            removed = true;
+            return Task.CompletedTask;
+        });
+        var handler = new SendEmailVerificationCodeCommandHandler(
+            repository, codes, Stub<IEmailSender>((method, _) => throw new InvalidOperationException(method)));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            handler.Handle(new SendEmailVerificationCodeCommand("member@example.com", null), cancellation.Token));
+
         Assert.True(removed);
     }
 
@@ -174,15 +209,18 @@ public class EmailLoginTests
     private static User CreateUser() => new(Guid.NewGuid(), "hash", "Member", null, UserGender.Male,
         null, "member@example.com", "13800138000", Guid.NewGuid(), "Department");
 
-    private static IUserRepository Repository(User? user) => Stub<IUserRepository>((method, args) =>
-    {
-        Assert.Equal("GetByEmailAsync", method);
-        Assert.Equal("member@example.com", args![0]);
-        return Task.FromResult(user);
-    });
+    private static IUserRepository Repository(User? user, CancellationToken expectedCancellationToken = default) =>
+        Stub<IUserRepository>((method, args) =>
+        {
+            Assert.Equal("GetByEmailAsync", method);
+            Assert.Equal("member@example.com", args![0]);
+            Assert.Equal(expectedCancellationToken, Assert.IsType<CancellationToken>(args[1]));
+            return Task.FromResult(user);
+        });
 
-    private static SendEmailVerificationCodeCommandHandler SendHandler(User? user, IEmailVerificationCodeService codes, IEmailSender sender) =>
-        new(Repository(user), codes, sender);
+    private static SendEmailVerificationCodeCommandHandler SendHandler(
+        User? user, IEmailVerificationCodeService codes, IEmailSender sender, CancellationToken expectedCancellationToken = default) =>
+        new(Repository(user, expectedCancellationToken), codes, sender);
 
     private static T Stub<T>(Func<string, object?[]?, object?> callback) where T : class
     {

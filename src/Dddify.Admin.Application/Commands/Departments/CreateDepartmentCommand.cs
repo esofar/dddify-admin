@@ -44,7 +44,7 @@ public class CreateDepartmentCommandHandler(
 {
     public async Task Handle(CreateDepartmentCommand command, CancellationToken cancellationToken)
     {
-        if (!await departmentRepository.IsNameUniqueAsync(command.Name, command.ParentId))
+        if (!await departmentRepository.IsNameUniqueAsync(command.Name, command.ParentId, cancellationToken: cancellationToken))
         {
             throw new DepartmentNameAlreadyExistsException(command.Name);
         }

@@ -63,12 +63,12 @@ public class UpdateUserCommandHandler(IUserRepository userRepository) : IRequest
         var user = await userRepository.GetAsync(command.Id, cancellationToken)
             ?? throw new UserNotFoundException(command.Id);
 
-        if (!await userRepository.IsEmailUniqueAsync(command.Email, user.Id))
+        if (!await userRepository.IsEmailUniqueAsync(command.Email, user.Id, cancellationToken))
         {
             throw new UserEmailDuplicateException(command.Email);
         }
 
-        if (!await userRepository.IsPhoneNumberUniqueAsync(command.PhoneNumber, user.Id))
+        if (!await userRepository.IsPhoneNumberUniqueAsync(command.PhoneNumber, user.Id, cancellationToken))
         {
             throw new UserPhoneNumberDuplicateException(command.PhoneNumber);
         }

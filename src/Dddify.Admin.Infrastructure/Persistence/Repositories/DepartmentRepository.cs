@@ -6,11 +6,11 @@ public class DepartmentRepository(ApplicationDbContext context) : RepositoryBase
 {
     private readonly ApplicationDbContext _context = context;
 
-    public async Task<bool> IsNameUniqueAsync(string name, Guid? parentId, Guid? excludeId = null)
+    public async Task<bool> IsNameUniqueAsync(string name, Guid? parentId, Guid? excludeId = null, CancellationToken cancellationToken = default)
     {
         return !await _context.Departments
             .WhereIf(excludeId != null, c => c.Id != excludeId)
-            .AnyAsync(c => c.Name == name && c.ParentId == parentId);
+            .AnyAsync(c => c.Name == name && c.ParentId == parentId, cancellationToken);
     }
 
     public async Task<List<Department>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)

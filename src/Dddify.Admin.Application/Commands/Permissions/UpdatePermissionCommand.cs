@@ -45,17 +45,18 @@ public class UpdatePermissionCommandHandler(IPermissionRepository permissionRepo
         var permission = await permissionRepository.GetAsync(command.Id, cancellationToken)
             ?? throw new PermissionNotFoundException(command.Id);
 
-        if (!await permissionRepository.IsCodeUniqueAsync(command.Code, permission.Id))
+        if (!await permissionRepository.IsCodeUniqueAsync(command.Code, permission.Id, cancellationToken))
         {
             throw new PermissionCodeAlreadyExistsException(command.Code);
         }
 
-        if (!await permissionRepository.IsNameUniqueAsync(command.Name, command.ParentId, permission.Id))
+        if (!await permissionRepository.IsNameUniqueAsync(command.Name, command.ParentId, permission.Id, cancellationToken))
         {
             throw new PermissionNameAlreadyExistsException(command.Name);
         }
 
-        if (command.ParentId.HasValue && await permissionRepository.IsDescendantOfAsync(command.Id, command.ParentId.Value))
+        if (command.ParentId.HasValue &&
+            await permissionRepository.IsDescendantOfAsync(command.Id, command.ParentId.Value, cancellationToken))
         {
             throw new PermissionParentCycleException(command.Id, command.ParentId.Value);
         }

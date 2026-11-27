@@ -60,7 +60,7 @@ public class LoginWithVerificationCodeCommandHandler(
             throw new UserInvalidEmailVerificationCodeException();
         }
 
-        var user = await userRepository.GetByEmailAsync(email)
+        var user = await userRepository.GetByEmailAsync(email, cancellationToken)
             ?? throw new UserInvalidEmailVerificationCodeException();
         user.EnsureActive();
 

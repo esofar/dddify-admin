@@ -11,11 +11,11 @@ public class UserRepository : RepositoryBase<ApplicationDbContext, User, Guid>, 
         _context = context;
     }
 
-    public async Task<User?> GetByEmailAsync(string email)
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalizedEmail = email.Trim().ToLowerInvariant();
         return await _context.Users
-            .FirstOrDefaultAsync(user => user.Email.ToLower() == normalizedEmail);
+            .FirstOrDefaultAsync(user => user.Email.ToLower() == normalizedEmail, cancellationToken);
     }
 
     public async Task<IEnumerable<User>> GetUsersByRoleIdAsync(Guid roleId, CancellationToken cancellationToken = default)
@@ -33,19 +33,19 @@ public class UserRepository : RepositoryBase<ApplicationDbContext, User, Guid>, 
             .FirstAsync(user => user.Id == userId, cancellationToken);
     }
 
-    public async Task<bool> IsEmailUniqueAsync(string email, Guid? excludeUserId = null)
+    public async Task<bool> IsEmailUniqueAsync(string email, Guid? excludeUserId = null, CancellationToken cancellationToken = default)
     {
         return !await _context.Users
             .AsNoTracking()
             .WhereIf(excludeUserId != null, c => c.Id != excludeUserId)
-            .AnyAsync(user => user.Email == email);
+            .AnyAsync(user => user.Email == email, cancellationToken);
     }
 
-    public async Task<bool> IsPhoneNumberUniqueAsync(string phoneNumber, Guid? excludeUserId = null)
+    public async Task<bool> IsPhoneNumberUniqueAsync(string phoneNumber, Guid? excludeUserId = null, CancellationToken cancellationToken = default)
     {
         return !await _context.Users
             .AsNoTracking()
             .WhereIf(excludeUserId != null, c => c.Id != excludeUserId)
-            .AnyAsync(user => user.PhoneNumber == phoneNumber);
+            .AnyAsync(user => user.PhoneNumber == phoneNumber, cancellationToken);
     }
 }
