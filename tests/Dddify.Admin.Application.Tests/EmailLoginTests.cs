@@ -2,6 +2,7 @@ using Dddify.Admin.Application.Commands.Auths;
 using Dddify.Admin.Application.Exceptions.Users;
 using Dddify.Admin.Application.Abstractions.Authentication;
 using Dddify.Admin.Application.Abstractions.Email;
+using Dddify.Admin.Application.Abstractions.Security;
 using Dddify.Admin.Domain.Aggregates.Users;
 using Dddify.Admin.Domain.Events.Users;
 using Dddify.Admin.Domain.Exceptions.Users;
@@ -144,36 +145,68 @@ public class EmailLoginTests
         Assert.True(removed);
     }
 
-    [Fact]
-    public async Task ValidCode_Produces_Tokens_And_Login_Event()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ValidCode_Records_Login_Only_After_Tokens_Are_Generated(bool refreshTokenGenerationFails)
     {
         var user = CreateUser();
         var now = DateTimeOffset.UtcNow;
+        var generationError = new InvalidOperationException("Refresh token generation failed.");
+        var accessTokenCalls = 0;
+        var refreshTokenCalls = 0;
         var accessTokens = Stub<IAccessTokenService>((method, args) =>
         {
+            accessTokenCalls++;
             Assert.Equal("Generate", method);
             Assert.Equal(user.Id, args![0]);
             return new GeneratedAccessToken("access-token", now.AddMinutes(15), 15);
         });
         var refreshTokens = Stub<IRefreshTokenService>((method, args) =>
         {
+            refreshTokenCalls++;
             Assert.Equal("Generate", method);
             Assert.Equal(now, args![0]);
+            Assert.Null(user.LastLoginAt);
+            Assert.Empty(user.DomainEvents);
+            if (refreshTokenGenerationFails)
+            {
+                throw generationError;
+            }
+
             return new GeneratedRefreshToken("refresh-token", "refresh-hash", now.AddDays(7), 7);
         });
+        var command = LoginCommand("012345") with
+        {
+            IpAddress = "203.0.113.10",
+            UserAgent = "Browser/1.0"
+        };
         var handler = new LoginWithVerificationCodeCommandHandler(
             Repository(user), Stub<IEmailVerificationCodeService>((_, _) => Task.FromResult(true)), accessTokens, refreshTokens,
             Stub<IClock>((_, _) => now));
 
-        var result = await handler.Handle(LoginCommand("012345"), default);
+        var login = handler.Handle(command, default);
+        if (refreshTokenGenerationFails)
+        {
+            Assert.Same(generationError, await Assert.ThrowsAsync<InvalidOperationException>(() => login));
+            Assert.Null(user.LastLoginAt);
+            Assert.Empty(user.DomainEvents);
+            return;
+        }
+
+        var result = await login;
+        Assert.Equal(1, accessTokenCalls);
+        Assert.Equal(1, refreshTokenCalls);
         Assert.Equal("access-token", result.AccessToken);
         Assert.Equal("refresh-token", result.RefreshToken);
         Assert.True(result.IsPersistent);
         Assert.Equal(7, result.RefreshTokenDays);
         Assert.Equal(now, user.LastLoginAt);
-        var loginEvent = Assert.IsType<UserLoginSucceededDomainEvent>(Assert.Single(user.DomainEvents));
-        Assert.Equal("refresh-hash", loginEvent.RefreshTokenHash);
-        Assert.Equal(now.AddDays(7), loginEvent.RefreshTokenExpiresAt);
+        var loginEvent = Assert.IsType<UserSignedInDomainEvent>(Assert.Single(user.DomainEvents));
+        Assert.Equal(user.Id, loginEvent.UserId);
+        Assert.Equal(now, loginEvent.SignedInAt);
+        Assert.Equal(new SignInSessionDetails(command.DeviceId, command.DeviceName, command.IpAddress, command.UserAgent,
+            "refresh-hash", now.AddDays(7), command.IsPersistent), loginEvent.Session);
     }
 
     [Fact]
@@ -189,18 +222,31 @@ public class EmailLoginTests
         await Assert.ThrowsAsync<UserInvalidEmailVerificationCodeException>(() => handler.Handle(LoginCommand("012345"), default));
     }
 
-    [Fact]
-    public async Task DisabledAccount_Cannot_Login_With_A_Valid_Code()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DisabledAccount_Fails_Before_Generating_Tokens(bool useVerificationCode)
     {
+        using var cancellation = new CancellationTokenSource();
         var user = CreateUser();
         user.Disable();
-        var handler = new LoginWithVerificationCodeCommandHandler(
-            Repository(user), Stub<IEmailVerificationCodeService>((_, _) => Task.FromResult(true)),
-            Stub<IAccessTokenService>((method, _) => throw new InvalidOperationException(method)),
-            Stub<IRefreshTokenService>((method, _) => throw new InvalidOperationException(method)),
-            Stub<IClock>((method, _) => throw new InvalidOperationException(method)));
+        var disabledEvent = Assert.Single(user.DomainEvents);
+        var repository = Repository(user, cancellation.Token);
+        var accessTokens = Stub<IAccessTokenService>((method, _) => throw new InvalidOperationException(method));
+        var refreshTokens = Stub<IRefreshTokenService>((method, _) => throw new InvalidOperationException(method));
+        var clock = Stub<IClock>((method, _) => throw new InvalidOperationException(method));
+        var passwordHandler = new LoginWithPasswordCommandHandler(
+            repository, Stub<IPasswordHasher>((_, _) => true), accessTokens, refreshTokens, clock);
+        var codeHandler = new LoginWithVerificationCodeCommandHandler(
+            repository, Stub<IEmailVerificationCodeService>((_, _) => Task.FromResult(true)), accessTokens, refreshTokens, clock);
 
-        await Assert.ThrowsAsync<UserAlreadyDisabledException>(() => handler.Handle(LoginCommand("012345"), default));
+        await Assert.ThrowsAsync<UserAlreadyDisabledException>(() => useVerificationCode
+            ? codeHandler.Handle(LoginCommand("012345"), cancellation.Token)
+            : passwordHandler.Handle(new LoginWithPasswordCommand(
+                user.Email, "Password123", "device", "browser", null, null, true), cancellation.Token));
+
+        Assert.Null(user.LastLoginAt);
+        Assert.Same(disabledEvent, Assert.Single(user.DomainEvents));
     }
 
     private static LoginWithVerificationCodeCommand LoginCommand(string code) =>

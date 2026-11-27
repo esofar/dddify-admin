@@ -1,9 +1,10 @@
+using Dddify.Admin.Application.Abstractions.Email;
 using Dddify.Admin.Application.Dtos.Auths;
 using Dddify.Admin.Application.Exceptions.Users;
-using Dddify.Admin.Application.Abstractions.Email;
 using Dddify.Admin.Application.Validation;
 using Dddify.Admin.Domain.Aggregates.Sessions;
 using Dddify.Admin.Domain.Aggregates.Users;
+using Dddify.Timing.Internal;
 
 namespace Dddify.Admin.Application.Commands.Auths;
 
@@ -55,6 +56,7 @@ public class LoginWithVerificationCodeCommandHandler(
     public async Task<TokenPairDto> Handle(LoginWithVerificationCodeCommand command, CancellationToken cancellationToken)
     {
         var email = command.Email.Trim().ToLowerInvariant();
+
         if (!await codeService.VerifyAsync(email, command.Code, cancellationToken))
         {
             throw new UserInvalidEmailVerificationCodeException();
@@ -62,22 +64,30 @@ public class LoginWithVerificationCodeCommandHandler(
 
         var user = await userRepository.GetByEmailAsync(email, cancellationToken)
             ?? throw new UserInvalidEmailVerificationCodeException();
-        user.EnsureActive();
 
-        var now = clock.UtcNow;
-        var accessToken = accessTokenService.Generate(user.Id);
-        var refreshToken = refreshTokenService.Generate(now);
+        var tokenPair = user.SignIn(() =>
+        {
+            var accessToken = accessTokenService.Generate(user.Id);
+            var refreshToken = refreshTokenService.Generate(clock.UtcNow);
 
-        user.MarkLoginSucceeded(
-            command.DeviceId,
-            command.DeviceName,
-            command.IpAddress,
-            command.UserAgent,
-            refreshToken.Hash,
-            refreshToken.ExpiresAt,
-            now,
-            command.IsPersistent);
+            var session = new SignInSessionDetails(
+                command.DeviceId,
+                command.DeviceName,
+                command.IpAddress,
+                command.UserAgent,
+                refreshToken.Hash,
+                refreshToken.ExpiresAt,
+                command.IsPersistent);
 
-        return new TokenPairDto(accessToken.Value, refreshToken.Value, command.IsPersistent, refreshToken.RefreshTokenDays);
+            var tokens = new TokenPairDto(
+                accessToken.Value,
+                refreshToken.Value,
+                command.IsPersistent,
+                refreshToken.RefreshTokenDays);
+
+            return (clock.UtcNow, session, tokens);
+        });
+
+        return tokenPair;
     }
 }

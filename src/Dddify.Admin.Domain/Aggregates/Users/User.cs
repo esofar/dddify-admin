@@ -199,49 +199,22 @@ public class User : AuditableAggregateRoot<Guid>
     }
 
     /// <summary>
-    /// 确保用户处于可用状态。
+    /// 凭据验证后检查账号状态，准备会话资料并记录登录成功。
     /// </summary>
-    /// <exception cref="UserAlreadyDisabledException">用户已被禁用时抛出。</exception>
-    public void EnsureActive()
+    /// <param name="prepare">账号状态检查通过后，同步准备登录时间、会话信息和调用结果的函数。</param>
+    public TResult SignIn<TResult>(Func<(DateTimeOffset SignedInAt, SignInSessionDetails Session, TResult Result)> prepare)
     {
         if (Status == UserStatus.Disabled)
         {
             throw new UserAlreadyDisabledException(Id);
         }
-    }
 
-    /// <summary>
-    /// 标记用户登录成功，并登记登录成功领域事件。
-    /// </summary>
-    /// <param name="deviceId">设备 ID。</param>
-    /// <param name="deviceName">设备名称。</param>
-    /// <param name="ipAddress">登录 IP 地址。</param>
-    /// <param name="userAgent">用户代理。</param>
-    /// <param name="refreshTokenHash">刷新令牌哈希。</param>
-    /// <param name="refreshTokenExpiresAt">刷新令牌过期时间。</param>
-    /// <param name="loggedInAt">登录时间。</param>
-    /// <param name="isPersistent">是否持久化登录状态。</param>
-    public void MarkLoginSucceeded(
-        string deviceId,
-        string deviceName,
-        string? ipAddress,
-        string? userAgent,
-        string refreshTokenHash,
-        DateTimeOffset refreshTokenExpiresAt,
-        DateTimeOffset loggedInAt,
-        bool isPersistent)
-    {
-        LastLoginAt = loggedInAt;
+        var (signedInAt, session, result) = prepare();
+        LastLoginAt = signedInAt;
 
-        AddDomainEvent(new UserLoginSucceededDomainEvent(
-            Id,
-            deviceId,
-            deviceName,
-            ipAddress,
-            userAgent,
-            refreshTokenHash,
-            refreshTokenExpiresAt,
-            isPersistent));
+        AddDomainEvent(new UserSignedInDomainEvent(Id, signedInAt, session));
+
+        return result;
     }
 
     /// <summary>

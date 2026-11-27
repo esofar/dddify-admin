@@ -1,11 +1,10 @@
-namespace Dddify.Admin.Domain.Events.Users;
+namespace Dddify.Admin.Domain.Aggregates.Users;
 
-public sealed record UserLoginSucceededDomainEvent(
-    Guid UserId,
+public sealed record SignInSessionDetails(
     string DeviceId,
     string DeviceName,
     string? IpAddress,
     string? UserAgent,
     string RefreshTokenHash,
     DateTimeOffset RefreshTokenExpiresAt,
-    bool IsPersistent) : IDomainEvent;
+    bool IsPersistent);

@@ -10,6 +10,7 @@ public sealed record CreateSessionCommand(
     string? UserAgent,
     string RefreshTokenHash,
     DateTimeOffset ExpiresAt,
+    DateTimeOffset SignedInAt,
     bool IsPersistent) : ICommand;
 
 public class CreateSessionCommandValidator : AbstractValidator<CreateSessionCommand>
@@ -39,25 +40,25 @@ public class CreateSessionCommandValidator : AbstractValidator<CreateSessionComm
 
         RuleFor(c => c.ExpiresAt)
             .NotEmpty();
+
+        RuleFor(c => c.SignedInAt)
+            .NotEmpty();
     }
 }
 
 public class CreateSessionCommandHandler(
     ISessionRepository sessionRepository,
-    IGuidGenerator guidGenerator,
-    IClock clock) : ICommandHandler<CreateSessionCommand>
+    IGuidGenerator guidGenerator) : ICommandHandler<CreateSessionCommand>
 {
     public async Task Handle(CreateSessionCommand command, CancellationToken cancellationToken)
     {
-        var now = clock.UtcNow;
-
         var activeSession = await sessionRepository.GetActiveSessionAsync(
             command.UserId,
             command.DeviceId,
-            now,
+            command.SignedInAt,
             cancellationToken);
 
-        activeSession?.Revoke("replaced_by_new_login", now);
+        activeSession?.Revoke("replaced_by_new_login", command.SignedInAt);
 
         var session = new Session(
             guidGenerator.Create(),
@@ -68,7 +69,7 @@ public class CreateSessionCommandHandler(
             command.UserAgent,
             command.RefreshTokenHash,
             command.ExpiresAt,
-            now,
+            command.SignedInAt,
             command.IsPersistent);
 
         await sessionRepository.AddAsync(session, cancellationToken);

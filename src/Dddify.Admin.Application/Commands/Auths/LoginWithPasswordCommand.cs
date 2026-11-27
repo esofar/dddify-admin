@@ -52,22 +52,29 @@ public class LoginWithPasswordCommandHandler(
             throw new UserInvalidCredentialsException(command.Email);
         }
 
-        user.EnsureActive();
+        var tokenPair = user.SignIn(() =>
+        {
+            var accessToken = accessTokenService.Generate(user.Id);
+            var refreshToken = refreshTokenService.Generate(clock.UtcNow);
 
-        var now = clock.UtcNow;
-        var accessToken = accessTokenService.Generate(user.Id);
-        var refreshToken = refreshTokenService.Generate(now);
+            var session = new SignInSessionDetails(
+                command.DeviceId,
+                command.DeviceName,
+                command.IpAddress,
+                command.UserAgent,
+                refreshToken.Hash,
+                refreshToken.ExpiresAt,
+                command.IsPersistent);
 
-        user.MarkLoginSucceeded(
-            command.DeviceId,
-            command.DeviceName,
-            command.IpAddress,
-            command.UserAgent,
-            refreshToken.Hash,
-            refreshToken.ExpiresAt,
-            now,
-            command.IsPersistent);
+            var tokens = new TokenPairDto(
+                accessToken.Value,
+                refreshToken.Value,
+                command.IsPersistent,
+                refreshToken.RefreshTokenDays);
 
-        return new TokenPairDto(accessToken.Value, refreshToken.Value, command.IsPersistent, refreshToken.RefreshTokenDays);
+            return (clock.UtcNow, session, tokens);
+        });
+
+        return tokenPair;
     }
 }
