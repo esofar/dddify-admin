@@ -7,4 +7,8 @@
 /// <param name="RefreshToken">刷新令牌。</param>
 /// <param name="IsPersistent">是否持久化登录状态。</param>
 /// <param name="RefreshTokenDays">刷新令牌有效天数。</param>
-public record TokenPairDto(string AccessToken, string RefreshToken, bool IsPersistent, int RefreshTokenDays);
+public record TokenPairDto(
+    string AccessToken,
+    string RefreshToken,
+    bool IsPersistent,
+    int RefreshTokenDays);

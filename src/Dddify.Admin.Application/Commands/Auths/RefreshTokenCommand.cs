@@ -52,6 +52,6 @@ public class RefreshTokenCommandHandler(
 
         session.RotateRefreshToken(refreshToken.Hash, refreshToken.ExpiresAt, now);
 
-        return new TokenPairDto(accessToken, refreshToken.Value, session.IsPersistent, refreshToken.RefreshTokenDays);
+        return new TokenPairDto(accessToken.Value, refreshToken.Value, session.IsPersistent, refreshToken.RefreshTokenDays);
     }
 }

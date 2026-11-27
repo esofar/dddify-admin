@@ -68,6 +68,6 @@ public class LoginWithPasswordCommandHandler(
             now,
             command.IsPersistent);
 
-        return new TokenPairDto(accessToken, refreshToken.Value, command.IsPersistent, refreshToken.RefreshTokenDays);
+        return new TokenPairDto(accessToken.Value, refreshToken.Value, command.IsPersistent, refreshToken.RefreshTokenDays);
     }
 }

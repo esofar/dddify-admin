@@ -153,7 +153,7 @@ public class EmailLoginTests
         {
             Assert.Equal("Generate", method);
             Assert.Equal(user.Id, args![0]);
-            return "access-token";
+            return new GeneratedAccessToken("access-token", now.AddMinutes(15), 15);
         });
         var refreshTokens = Stub<IRefreshTokenService>((method, args) =>
         {

@@ -9,7 +9,7 @@ public class AccessTokenService(IClock clock, IOptions<JwtOptions> jwtOptions) :
 {
     private readonly JwtOptions jwt = jwtOptions.Value;
 
-    public string Generate(Guid userId)
+    public GeneratedAccessToken Generate(Guid userId)
     {
         var claims = new List<Claim>
         {
@@ -18,16 +18,22 @@ public class AccessTokenService(IClock clock, IOptions<JwtOptions> jwtOptions) :
 
         var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Secret));
         var signingCredentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
+        var now = clock.UtcNow;
+        var accessTokenMinutes = jwt.AccessTokenMinutes;
+
+        // JWT 的过期时间以 Unix 秒表示。
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds()).AddMinutes(accessTokenMinutes);
 
         var jwtSecurityToken = new JwtSecurityToken(
             issuer: jwt.Issuer,
             audience: jwt.Audience,
             claims: claims,
-            notBefore: clock.UtcNow.UtcDateTime,
-            expires: clock.UtcNow.AddMinutes(jwt.AccessTokenMinutes).UtcDateTime,
+            notBefore: now.UtcDateTime,
+            expires: expiresAt.UtcDateTime,
             signingCredentials: signingCredentials);
 
-        return new JwtSecurityTokenHandler().WriteToken(jwtSecurityToken);
+        var token = new JwtSecurityTokenHandler().WriteToken(jwtSecurityToken);
+        return new GeneratedAccessToken(token, expiresAt, accessTokenMinutes);
     }
 
 }
