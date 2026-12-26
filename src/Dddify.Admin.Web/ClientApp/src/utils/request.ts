@@ -165,7 +165,9 @@ export const authResponseInterceptor: [
     }
   },
   (error: any) => {
-    showHttpErrorMessage(error);
+    if (error?.code !== 'ERR_CANCELED' && !error?.config?.skipErrorHandler) {
+      showHttpErrorMessage(error);
+    }
     return Promise.reject(error);
   },
 ];

@@ -13,7 +13,7 @@ import { FormattedMessage, useIntl } from '@umijs/max';
 import { Form, message, theme } from 'antd';
 import type { FC, ReactElement, ReactNode } from 'react';
 import { useCallback, useRef, useState } from 'react';
-import ProFormUserSelect from '@/components/business/ProFormUserSelect';
+import ProFormUserSelect, { type UserOption } from '@/components/business/ProFormUserSelect';
 import FroFormTiptap from '@/components/business/FroFormTiptap';
 import { getAllDepartments } from '@/services/v1/department';
 import { getAllRoles } from '@/services/v1/role';
@@ -39,12 +39,7 @@ type AnnouncementFormValues = {
   audienceTargetIds?: AnnouncementTargetValue[];
 };
 
-type AnnouncementTargetSelectValue = {
-  value: string;
-  label: ReactNode;
-};
-
-type AnnouncementTargetValue = string | AnnouncementTargetSelectValue;
+type AnnouncementTargetValue = string | UserOption;
 
 type AnnouncementFormProps = {
   trigger: ReactElement;
@@ -66,10 +61,8 @@ const toAudienceTargetFormValue = (
     return audience.targetIds ?? [];
   }
 
-  return (audience.targets ?? []).map((target) => ({
-    value: target.id,
-    label: target.name,
-  }));
+  const labels = new Map((audience.targets ?? []).map(({ id, name }) => [id, name]));
+  return (audience.targetIds ?? []).map((id) => ({ value: id, label: labels.get(id) }));
 };
 
 const AnnouncementForm: FC<AnnouncementFormProps> = ({
@@ -339,7 +332,6 @@ const AnnouncementForm: FC<AnnouncementFormProps> = ({
                       <FormattedMessage id="announcement.label.audienceTargetIds" />
                     }
                     multiple
-                    showAvatar
                     rules={[requiredRule]}
                   />
                 );

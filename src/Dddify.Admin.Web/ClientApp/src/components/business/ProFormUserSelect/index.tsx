@@ -1,430 +1,449 @@
-import { TeamOutlined, UserOutlined } from '@ant-design/icons';
-import type {
-  ActionType,
-  ProColumns,
-  ProFormSelectProps,
-} from '@ant-design/pro-components';
-import { ProFormSelect, ProTable } from '@ant-design/pro-components';
-import { FormattedMessage } from '@umijs/max';
-import type { GetProp, SelectProps } from 'antd';
-import { Avatar, Form, Modal, Space, Tag } from 'antd';
-import type { NamePath } from 'antd/es/form/interface';
-import type { Key, ReactNode } from 'react';
 import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { userGenderValueEnum } from '@/pages/system/user/data';
-import { searchUsers } from '@/services/v1/user';
+  CloseOutlined,
+  UserAddOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
+import type { ProColumns } from '@ant-design/pro-components';
+import { ProForm, ProTable } from '@ant-design/pro-components';
+import { useQuery } from '@tanstack/react-query';
+import { request, useIntl } from '@umijs/max';
+import type { FormItemProps, TableProps } from 'antd';
+import {
+  Alert,
+  Avatar,
+  Button,
+  Card,
+  Col,
+  ConfigProvider,
+  Empty,
+  Flex,
+  Form,
+  Input,
+  Modal,
+  Row,
+  Tag,
+  Typography,
+  theme,
+} from 'antd';
+import type { Key } from 'react';
+import { useState } from 'react';
 
-type SelectValue = {
+export type UserOption = {
   value: string;
-  label: ReactNode;
+  label?: string;
 };
 
-type UserSelectFieldProps = Omit<
-  NonNullable<ProFormSelectProps['fieldProps']>,
-  | 'fieldNames'
-  | 'labelInValue'
-  | 'maxCount'
-  | 'mode'
-  | 'onOpenChange'
-  | 'open'
-  | 'options'
-  | 'suffixIcon'
-  | 'value'
->;
-
-export interface UserSelectRef {
-  /** 打开用户选择弹窗。 */
-  openModal: () => void;
-  /** 关闭用户选择弹窗。 */
-  closeModal: () => void;
-  /** 清空当前选择。 */
-  clearSelection: () => void;
-}
-
-export interface ProFormUserSelectProps
-  extends Omit<
-    ProFormSelectProps,
-    'fieldProps' | 'labelInValue' | 'mode' | 'options' | 'request'
-  > {
-  /** 是否支持多选。 */
-  multiple?: boolean;
-  /** 多选时最多可选择的用户数。 */
-  maxCount?: number;
-  /** 是否在用户列表中显示头像。 */
-  showAvatar?: boolean;
-  /** 用户选择弹窗宽度。 */
-  modalWidth?: number;
-  /** 用户选择弹窗标题。 */
-  modalTitle?: ReactNode;
-  /** 透传给底层 Select 的属性。 */
-  fieldProps?: UserSelectFieldProps;
-}
-
-const getUserLabel = (user: Pick<API.UserListDto, 'email' | 'id' | 'name'>) =>
-  user.name || user.email || user.id;
-
-const normalizeValue = (value: unknown): SelectValue[] => {
-  const values = Array.isArray(value) ? value : value ? [value] : [];
-
-  return values
-    .map<SelectValue | null>((item) => {
-      if (typeof item === 'string' || typeof item === 'number') {
-        return {
-          value: String(item),
-          label: String(item),
-        };
-      }
-
-      if (!item || typeof item !== 'object') {
-        return null;
-      }
-
-      const option = item as Partial<SelectValue>;
-
-      if (!option.value) {
-        return null;
-      }
-
-      return {
-        value: String(option.value),
-        label: option.label ?? String(option.value),
-      };
-    })
-    .filter((item): item is SelectValue => Boolean(item));
+type UserRow = {
+  id: string;
+  name: string;
+  avatar?: string | null;
+  departmentName: string;
 };
 
-const getNamePath = (name: ProFormSelectProps['name']) => name as NamePath;
+type UserPage = { items: UserRow[]; total: number };
 
-const ProFormUserSelect = forwardRef<UserSelectRef, ProFormUserSelectProps>(
-  (
-    {
-      multiple = false,
-      maxCount,
-      showAvatar = true,
-      modalWidth = 960,
-      modalTitle,
-      fieldProps,
-      ...rest
-    },
-    ref,
-  ) => {
-    const actionRef = useRef<ActionType | null>(null);
-    const form = Form.useFormInstance();
-    const fieldName = getNamePath(rest.name);
-    const watchedValue = Form.useWatch(fieldName, form);
-
-    const [open, setOpen] = useState(false);
-    const [selectedMap, setSelectedMap] = useState<
-      Map<string, API.UserListDto>
-    >(new Map());
-    const [pendingKeys, setPendingKeys] = useState<Key[]>([]);
-    const [pendingMap, setPendingMap] = useState<Map<string, API.UserListDto>>(
-      new Map(),
-    );
-
-    const setFieldValue = useCallback(
-      (value: SelectValue | SelectValue[] | null) => {
-        form.setFieldValue(fieldName, value);
-      },
-      [fieldName, form],
-    );
-
-    const clearSelection = useCallback(() => {
-      setPendingKeys([]);
-      setPendingMap(new Map());
-      setSelectedMap(new Map());
-      setFieldValue(multiple ? [] : null);
-    }, [multiple, setFieldValue]);
-
-    const openModal = useCallback(() => {
-      setPendingMap(new Map(selectedMap));
-      setPendingKeys(Array.from(selectedMap.keys()));
-      setOpen(true);
-    }, [selectedMap]);
-
-    useImperativeHandle(
-      ref,
-      () => ({
-        openModal,
-        closeModal: () => setOpen(false),
-        clearSelection,
-      }),
-      [clearSelection, openModal],
-    );
-
-    useEffect(() => {
-      const values = normalizeValue(watchedValue);
-
-      if (!values.length) {
-        setSelectedMap(new Map());
-        return;
-      }
-
-      setSelectedMap((previous) => {
-        const next = new Map<string, API.UserListDto>();
-
-        values.forEach((item) => {
-          const cached = previous.get(item.value);
-
-          next.set(
-            item.value,
-            cached ??
-              ({
-                id: item.value,
-                name: String(item.label),
-              } as API.UserListDto),
-          );
-        });
-
-        return next;
-      });
-    }, [watchedValue]);
-
-    const handleConfirm = useCallback(() => {
-      const users = Array.from(pendingMap.values());
-      const values = users.map<SelectValue>((user) => ({
-        value: user.id,
-        label: getUserLabel(user),
-      }));
-
-      setFieldValue(multiple ? values : (values[0] ?? null));
-      setSelectedMap(new Map(pendingMap));
-      setOpen(false);
-    }, [multiple, pendingMap, setFieldValue]);
-
-    const handleSelectionChange = useCallback(
-      (keys: Key[], rows: API.UserListDto[] = []) => {
-        const nextKeys = keys.map((key) => String(key));
-
-        if (!multiple) {
-          const key = nextKeys[0];
-          const user =
-            rows[0] ??
-            (key ? (pendingMap.get(key) ?? selectedMap.get(key)) : undefined);
-
-          setPendingKeys(user ? [user.id] : []);
-          setPendingMap(user ? new Map([[user.id, user]]) : new Map());
-          return;
-        }
-
-        const nextMap = new Map<string, API.UserListDto>();
-
-        nextKeys.forEach((key) => {
-          const cached = pendingMap.get(key) ?? selectedMap.get(key);
-
-          if (cached) {
-            nextMap.set(key, cached);
-          }
-        });
-
-        rows.forEach((user) => {
-          nextMap.set(user.id, user);
-        });
-
-        if (maxCount && nextMap.size > maxCount) {
-          return;
-        }
-
-        setPendingKeys(nextKeys);
-        setPendingMap(nextMap);
-      },
-      [maxCount, multiple, pendingMap, selectedMap],
-    );
-
-    const columns = useMemo<ProColumns<API.UserListDto>[]>(
-      () => [
-        {
-          title: <FormattedMessage id="user.label.name" />,
-          dataIndex: 'name',
-          width: 160,
-          ellipsis: true,
-          render: (_, user) => (
-            <Space>
-              {showAvatar && (
-                <Avatar
-                  size="small"
-                  src={user.avatar}
-                  icon={!user.avatar ? <UserOutlined /> : undefined}
-                />
-              )}
-              <span>{user.name}</span>
-            </Space>
-          ),
-        },
-        {
-          title: <FormattedMessage id="user.label.gender" />,
-          dataIndex: 'gender',
-          valueType: 'select',
-          valueEnum: userGenderValueEnum,
-          width: 120,
-          render: (_, user) => {
-            const option = userGenderValueEnum[user.gender];
-
-            if (!option) {
-              return '-';
-            }
-
-            return (
-              <Tag icon={option.icon} color={option.color} variant="filled">
-                {option.text}
-              </Tag>
-            );
-          },
-        },
-        {
-          title: <FormattedMessage id="user.label.email" />,
-          dataIndex: 'email',
-          width: 200,
-          ellipsis: true,
-        },
-        {
-          title: <FormattedMessage id="user.label.phoneNumber" />,
-          dataIndex: 'phoneNumber',
-          width: 180,
-          ellipsis: true,
-        },
-        {
-          title: <FormattedMessage id="user.label.departmentId" />,
-          dataIndex: 'departmentId',
-          search: false,
-          ellipsis: true,
-          render: (_, user) => user.department?.name ?? '-',
-        },
-      ],
-      [showAvatar],
-    );
-
-    const selectFieldProps = useMemo<ProFormSelectProps['fieldProps']>(
-      () => ({
-        ...fieldProps,
-        allowClear: true,
-        labelInValue: true,
-        maxCount,
-        mode: multiple ? 'multiple' : undefined,
-        open: false,
-        suffixIcon: multiple ? <TeamOutlined /> : <UserOutlined />,
-        onClear: clearSelection,
-        onOpenChange: (nextOpen) => {
-          fieldProps?.onOpenChange?.(nextOpen);
-
-          if (nextOpen) {
-            openModal();
-          }
-        },
-        tagRender: (
-          tagProps: GetProp<SelectProps, 'tagRender'> extends (
-            props: infer P,
-          ) => ReactNode
-            ? P
-            : never,
-        ) => (
-          <Tag
-            closable={tagProps.closable}
-            variant="filled"
-            style={{ marginInlineEnd: 4 }}
-            onClose={tagProps.onClose}
-          >
-            {tagProps.label}
-          </Tag>
-        ),
-      }),
-      [clearSelection, fieldProps, maxCount, multiple, openModal],
-    );
-
-    return (
-      <>
-        <ProFormSelect
-          {...rest}
-          fieldProps={selectFieldProps}
-          transform={
-            rest.transform ??
-            ((value: unknown) => {
-              if (typeof rest.name !== 'string') {
-                return {};
-              }
-
-              const values = normalizeValue(value).map((item) => item.value);
-
-              return {
-                [rest.name]: multiple ? values : (values[0] ?? null),
-              };
-            })
-          }
-        />
-
-        <Modal
-          title={
-            modalTitle ?? (
-              <FormattedMessage id="component.userSelect.modal.title" />
-            )
-          }
-          open={open}
-          width={modalWidth}
-          onOk={handleConfirm}
-          onCancel={() => setOpen(false)}
-          destroyOnHidden
-          maskClosable={false}
-          okButtonProps={{
-            disabled: !multiple && pendingKeys.length === 0,
-          }}
-          styles={{
-            body: {
-              paddingTop: 8,
-            },
-          }}
-        >
-          <ProTable<API.UserListDto, API.SearchUsersParams>
-            actionRef={actionRef}
-            columns={columns}
-            rowKey="id"
-            search={{
-              labelWidth: 'auto',
-              style: { paddingBottom: 6 },
-            }}
-            request={async (params) => {
-              const { success, data } = await searchUsers(params);
-
-              return {
-                data: data?.items ?? [],
-                total: data?.total ?? 0,
-                success: success ?? false,
-              };
-            }}
-            rowSelection={{
-              type: multiple ? 'checkbox' : 'radio',
-              selectedRowKeys: pendingKeys,
-              onChange: handleSelectionChange,
-              preserveSelectedRowKeys: true,
-              getCheckboxProps: (user) => ({
-                disabled:
-                  multiple &&
-                  Boolean(maxCount) &&
-                  pendingKeys.length >= Number(maxCount) &&
-                  !pendingKeys.includes(user.id),
-              }),
-            }}
-            pagination={{
-              defaultPageSize: 20,
-              showSizeChanger: true,
-            }}
-            scroll={{ y: 380, x: 'max-content' }}
-            toolBarRender={false}
-            options={false}
-          />
-        </Modal>
-      </>
-    );
-  },
+type PickerProps = {
+  id?: string;
+  disabled?: boolean;
+  'aria-describedby'?: string;
+} & (
+  | {
+      multiple?: false;
+      value?: UserOption | null;
+      onChange?: (value: UserOption | null) => void;
+    }
+  | {
+      multiple: true;
+      value?: UserOption[];
+      onChange?: (value: UserOption[]) => void;
+      maxCount?: number;
+    }
 );
 
-ProFormUserSelect.displayName = 'ProFormUserSelect';
+type DialogProps = {
+  open: boolean;
+  initialSelection: UserOption[];
+  multiple: boolean;
+  maxCount?: number;
+  disabled: boolean;
+  onCancel: () => void;
+  afterClose: () => void;
+  onConfirm: (selection: UserOption[]) => void;
+};
 
-export default ProFormUserSelect;
+function UserPickerDialog({
+  open,
+  initialSelection,
+  multiple,
+  maxCount,
+  disabled,
+  onCancel,
+  afterClose,
+  onConfirm,
+}: DialogProps) {
+  const intl = useIntl();
+  const { token } = theme.useToken();
+  const [selection, setSelection] = useState(initialSelection);
+  const [keyword, setKeyword] = useState('');
+  const [page, setPage] = useState({ current: 1, pageSize: 10 });
+  const [limitExceeded, setLimitExceeded] = useState(false);
+  const query = useQuery({
+    queryKey: ['users', 'options', keyword, page],
+    enabled: open,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const result = await request<API.ApiResult & { data?: UserPage }>(
+        '/api/v1/users/options',
+        {
+          params: { keyword, ...page },
+          signal,
+          skipErrorHandler: true,
+        },
+      );
+      if (!result.success || !result.data) {
+        throw new Error(result.errorMessage);
+      }
+      return result.data;
+    },
+  });
+
+  const rows = query.data?.items ?? [];
+  const selectedKeys = selection.map((option) => option.value);
+  const count = intl.formatMessage(
+    {
+      id:
+        maxCount === undefined
+          ? 'component.userSelect.count'
+          : 'component.userSelect.countWithLimit',
+    },
+    { count: selection.length, max: maxCount },
+  );
+  const unavailable = intl.formatMessage({
+    id: 'component.userSelect.unavailable',
+  });
+  const columns: ProColumns<UserRow>[] = [
+    {
+      title: intl.formatMessage({ id: 'user.label.name' }),
+      dataIndex: 'name',
+      render: (_, user) => (
+        <Flex gap={8} align="center">
+          <Avatar
+            size="small"
+            src={user.avatar}
+            icon={<UserOutlined />}
+            style={{
+              flexShrink: 0,
+              backgroundColor: token.colorFillSecondary,
+              color: token.colorTextSecondary,
+            }}
+          />
+          <Typography.Text ellipsis={{ tooltip: user.name }}>
+            {user.name}
+          </Typography.Text>
+        </Flex>
+      ),
+    },
+    {
+      title: intl.formatMessage({ id: 'user.label.departmentId' }),
+      dataIndex: 'departmentName',
+      ellipsis: true,
+    },
+  ];
+
+  function changeSelection(keys: Key[]) {
+    if (
+      maxCount !== undefined &&
+      keys.length > maxCount &&
+      keys.length >= selection.length
+    ) {
+      setLimitExceeded(true);
+      return;
+    }
+
+    const options = new Map(selection.map((option) => [option.value, option]));
+    rows.forEach((row) => {
+      options.set(row.id, { value: row.id, label: row.name });
+    });
+    const next = keys
+      .map((key) => options.get(String(key)))
+      .filter((option) => option !== undefined);
+    setSelection(next);
+    setLimitExceeded(false);
+  }
+
+  const rowSelection: TableProps<UserRow>['rowSelection'] = {
+    type: multiple ? 'checkbox' : 'radio',
+    selectedRowKeys: selectedKeys,
+    preserveSelectedRowKeys: true,
+    hideSelectAll: maxCount !== undefined,
+    onChange: changeSelection,
+    getCheckboxProps: ({ id }) => ({
+      disabled:
+        disabled ||
+        (maxCount !== undefined &&
+          selection.length >= maxCount &&
+          !selectedKeys.includes(id)),
+    }),
+  };
+
+  return (
+    <Modal
+      open={open}
+      width={880}
+      title={intl.formatMessage({ id: 'component.userSelect.modal.title' })}
+      onCancel={onCancel}
+      afterClose={afterClose}
+      onOk={() => onConfirm(selection)}
+      okButtonProps={{
+        disabled:
+          disabled ||
+          (!multiple && !selection.length) ||
+          (maxCount !== undefined && selection.length > maxCount),
+      }}
+    >
+      <Row gutter={[16, 16]}>
+        <Col xs={24} md={16}>
+          <Flex vertical gap={12}>
+            <Input.Search
+              allowClear
+              maxLength={100}
+              aria-label={intl.formatMessage({
+                id: 'component.userSelect.search',
+              })}
+              placeholder={intl.formatMessage({
+                id: 'component.userSelect.search',
+              })}
+              onSearch={(value) => {
+                setKeyword(value.trim());
+                setPage((previous) => ({ ...previous, current: 1 }));
+              }}
+            />
+            {query.isError ? (
+              <Alert
+                showIcon
+                type="error"
+                title={intl.formatMessage({
+                  id: 'component.userSelect.loadError',
+                })}
+                action={
+                  <Button size="small" onClick={() => void query.refetch()}>
+                    {intl.formatMessage({ id: 'component.userSelect.retry' })}
+                  </Button>
+                }
+              />
+            ) : (
+              <ProTable<UserRow>
+                rowKey="id"
+                columns={columns}
+                dataSource={rows}
+                loading={query.isFetching}
+                rowSelection={rowSelection}
+                search={false}
+                options={false}
+                toolBarRender={false}
+                tableAlertRender={false}
+                cardBordered={false}
+                cardProps={{ styles: { body: { padding: 0 } } }}
+                size="small"
+                tableLayout="fixed"
+                scroll={{ y: 340 }}
+                pagination={{
+                  ...page,
+                  total: query.data?.total,
+                  showSizeChanger: true,
+                  pageSizeOptions: [10, 20, 50],
+                  onChange: (current, pageSize) =>
+                    setPage((previous) => ({
+                      current: previous.pageSize === pageSize ? current : 1,
+                      pageSize,
+                    })),
+                }}
+              />
+            )}
+          </Flex>
+        </Col>
+        <Col xs={24} md={8}>
+          <Card
+            size="small"
+            styles={{ header: { backgroundColor: token.colorFillAlter } }}
+            title={<span aria-live="polite">{count}</span>}
+          >
+            {limitExceeded && <Alert type="warning" showIcon title={count} />}
+            {selection.length ? (
+              <Flex
+                vertical
+                gap={4}
+                style={{ maxHeight: 340, overflowY: 'auto' }}
+              >
+                {selection.map((option) => (
+                  <Flex
+                    align="center"
+                    justify="space-between"
+                    gap={8}
+                    key={option.value}
+                  >
+                    <Typography.Text
+                      ellipsis={{ tooltip: option.label ?? option.value }}
+                    >
+                      {option.label ?? unavailable}
+                    </Typography.Text>
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<CloseOutlined />}
+                      aria-label={intl.formatMessage(
+                        { id: 'component.userSelect.remove' },
+                        { name: option.label ?? unavailable },
+                      )}
+                      disabled={disabled}
+                      onClick={() =>
+                        changeSelection(
+                          selectedKeys.filter((key) => key !== option.value),
+                        )
+                      }
+                    />
+                  </Flex>
+                ))}
+              </Flex>
+            ) : (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={intl.formatMessage({
+                  id: 'component.userSelect.emptySelection',
+                })}
+              />
+            )}
+          </Card>
+        </Col>
+      </Row>
+    </Modal>
+  );
+}
+
+function UserPicker(props: PickerProps) {
+  const intl = useIntl();
+  const { token } = theme.useToken();
+  const { componentDisabled } = ConfigProvider.useConfig();
+  const { status } = Form.Item.useStatus();
+  const [open, setOpen] = useState(false);
+  const [dialogMounted, setDialogMounted] = useState(false);
+  const disabled = Boolean(props.disabled || componentDisabled);
+  const selected = props.multiple
+    ? (props.value ?? [])
+    : props.value
+      ? [props.value]
+      : [];
+  const unavailable = intl.formatMessage({
+    id: 'component.userSelect.unavailable',
+  });
+
+  function commit(selection: UserOption[]) {
+    if (disabled) return;
+    if (props.multiple) {
+      props.onChange?.(selection);
+    } else {
+      props.onChange?.(selection[0] ?? null);
+    }
+  }
+
+  return (
+    <Flex vertical gap={8} align="start">
+      <Button
+        id={props.id}
+        icon={<UserAddOutlined />}
+        disabled={disabled}
+        aria-label={intl.formatMessage({
+          id: 'component.userSelect.modal.title',
+        })}
+        aria-describedby={props['aria-describedby']}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-invalid={status === 'error'}
+        onClick={() => {
+          if (dialogMounted) return;
+          setDialogMounted(true);
+          setOpen(true);
+        }}
+      >
+        {intl.formatMessage({ id: 'component.userSelect.modal.title' })}
+      </Button>
+      {!!selected.length && (
+        <Flex
+          wrap="wrap"
+          gap={4}
+          style={{ maxHeight: token.controlHeight * 3, overflowY: 'auto' }}
+        >
+          {selected.map((option) => (
+            <Tag
+              key={option.value}
+              color={option.label ? undefined : 'warning'}
+              title={option.label ?? option.value}
+              closable={
+                disabled
+                  ? false
+                  : {
+                      'aria-label': intl.formatMessage(
+                        { id: 'component.userSelect.remove' },
+                        { name: option.label ?? unavailable },
+                      ),
+                    }
+              }
+              onClose={(event) => {
+                event.preventDefault();
+                commit(selected.filter((item) => item.value !== option.value));
+              }}
+            >
+              {option.label ?? unavailable}
+            </Tag>
+          ))}
+          {props.multiple && selected.length > 1 && (
+            <Button
+              type="link"
+              size="small"
+              disabled={disabled}
+              onClick={() => commit([])}
+            >
+              {intl.formatMessage({ id: 'component.userSelect.clear' })}
+            </Button>
+          )}
+        </Flex>
+      )}
+      {dialogMounted && (
+        <UserPickerDialog
+          open={open}
+          initialSelection={selected}
+          multiple={Boolean(props.multiple)}
+          maxCount={props.multiple ? props.maxCount : undefined}
+          disabled={disabled}
+          onCancel={() => setOpen(false)}
+          afterClose={() => setDialogMounted(false)}
+          onConfirm={(selection) => {
+            commit(selection);
+            setOpen(false);
+          }}
+        />
+      )}
+    </Flex>
+  );
+}
+
+type ProFormUserSelectProps = Pick<
+  FormItemProps,
+  'name' | 'label' | 'rules'
+> & {
+  disabled?: boolean;
+} & ({ multiple?: false } | { multiple: true; maxCount?: number });
+
+export default function ProFormUserSelect({
+  name,
+  label,
+  rules,
+  ...pickerProps
+}: ProFormUserSelectProps) {
+  return (
+    <ProForm.Item name={name} label={label} rules={rules}>
+      <UserPicker {...pickerProps} />
+    </ProForm.Item>
+  );
+}

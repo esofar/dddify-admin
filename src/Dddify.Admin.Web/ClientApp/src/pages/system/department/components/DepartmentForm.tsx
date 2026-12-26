@@ -12,7 +12,7 @@ import { FormattedMessage, useIntl } from '@umijs/max';
 import { message, theme } from 'antd';
 import type { FC, ReactElement } from 'react';
 import { useCallback, useRef, useState } from 'react';
-import ProFormUserSelect from '@/components/business/ProFormUserSelect';
+import ProFormUserSelect, { type UserOption } from '@/components/business/ProFormUserSelect';
 import {
   createDepartment,
   getAllDepartments,
@@ -28,7 +28,7 @@ type DepartmentFormValues = {
   parentId?: string | null;
   name: string;
   type: string;
-  leaderId: string;
+  leaderId: UserOption | null;
   isEnabled: boolean;
   order: number;
 };
@@ -73,12 +73,17 @@ const DepartmentForm: FC<DepartmentFormProps> = ({
 
   const saveMutation = useMutation({
     mutationFn: async (values: DepartmentFormValues) => {
+      const leaderId = values.leaderId?.value;
+      if (!leaderId) {
+        throw new Error(intl.formatMessage({ id: 'department.label.leaderId' }));
+      }
+
       if (isEditing && department?.id) {
         const body: API.UpdateDepartmentRequest = {
           parentId: values.parentId,
           name: values.name,
           type: values.type,
-          leaderId: values.leaderId,
+          leaderId,
           isEnabled: values.isEnabled,
           order: values.order,
           concurrencyStamp: values.concurrencyStamp,
@@ -91,7 +96,7 @@ const DepartmentForm: FC<DepartmentFormProps> = ({
         parentId: values.parentId,
         name: values.name,
         type: values.type,
-        leaderId: values.leaderId,
+        leaderId,
         isEnabled: values.isEnabled,
         order: values.order,
       };
@@ -124,11 +129,11 @@ const DepartmentForm: FC<DepartmentFormProps> = ({
       name: data.name,
       type: data.type,
       leaderId: data.leader?.id
-        ? ({
+        ? {
             value: data.leader.id,
             label: data.leader.name,
-          } as unknown as string)
-        : undefined,
+          }
+        : null,
       isEnabled: data.isEnabled,
       order: data.order,
     });
@@ -258,8 +263,6 @@ const DepartmentForm: FC<DepartmentFormProps> = ({
 
           <ProFormUserSelect
             name="leaderId"
-            multiple={false}
-            showAvatar
             label={<FormattedMessage id="department.label.leaderId" />}
             rules={[requiredRule]}
           />
