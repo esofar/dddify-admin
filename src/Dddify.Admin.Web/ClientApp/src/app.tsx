@@ -39,11 +39,15 @@ export async function getInitialState(): Promise<{
   settingDrawerOpen?: boolean;
 }> {
   const fetchUserInfo = async () => {
-    try {
-      const { success, data } = await getProfile();
-      return success && data ? data : undefined;
-    } catch (_error) {
-      const { pathname, search, hash } = history.location;
+    const result = await getProfile({ skipErrorHandler: true }).catch(
+      () => undefined,
+    );
+    if (result?.success && result.data) {
+      return result.data;
+    }
+
+    const { pathname, search, hash } = history.location;
+    if (pathname !== loginPath) {
       history.replace(
         `${loginPath}?redirect=${encodeURIComponent(pathname + search + hash)}`,
       );

@@ -124,7 +124,7 @@ public class AuthControllerTests
                 new PasswordLoginRequest("member@example.com", "password", "device", "browser", persistent), default),
             "verification-code" => await controller.LoginWithVerificationCodeAsync(
                 new VerificationCodeLoginRequest("member@example.com", "012345", "device", "browser", persistent), default),
-            _ => await controller.ExchangeRefreshTokenAsync(default)
+            _ => (await controller.ExchangeRefreshTokenAsync(default)).Value
         };
 
         Assert.Equal("access-token", token);
@@ -144,6 +144,31 @@ public class AuthControllerTests
             Assert.Null(cookie.MaxAge);
             Assert.Null(cookie.Expires);
         }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("__Host-refresh_token=")]
+    public async Task Exchange_Without_Refresh_Cookie_Returns_Unauthorized(string? cookieHeader)
+    {
+        var context = new DefaultHttpContext();
+        if (cookieHeader is not null)
+        {
+            context.Request.Headers.Cookie = cookieHeader;
+        }
+
+        var controller = new AuthController(
+            Stub<ISender>((_, _) => throw new InvalidOperationException("The exchange command must not run.")),
+            Stub<IClock>((_, _) => throw new InvalidOperationException()),
+            Stub<ICurrentUser>((_, _) => throw new InvalidOperationException()))
+        {
+            ControllerContext = new ControllerContext { HttpContext = context }
+        };
+
+        var result = await controller.ExchangeRefreshTokenAsync(default);
+
+        Assert.IsType<UnauthorizedResult>(result.Result);
+        Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
     }
 
     private static T Stub<T>(Func<MethodInfo, object?[]?, object?> callback) where T : class

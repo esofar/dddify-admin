@@ -18,8 +18,8 @@ vi.mock('@umijs/max', () => ({
   Link: ({ children }: any) => children,
 }));
 
-vi.mock('@/services/ant-design-pro/api', () => ({
-  currentUser: mockQueryCurrentUser,
+vi.mock('@/services/v1/me', () => ({
+  getProfile: mockQueryCurrentUser,
 }));
 
 vi.mock('@/components', () => ({
@@ -61,6 +61,7 @@ describe('app getInitialState', () => {
   it('should fetch currentUser when not on login page', async () => {
     const { getInitialState } = await import('./app');
     mockQueryCurrentUser.mockResolvedValue({
+      success: true,
       data: {
         name: 'Test User',
         access: 'admin',
@@ -69,7 +70,7 @@ describe('app getInitialState', () => {
 
     const state = await getInitialState();
 
-    expect(mockQueryCurrentUser).toHaveBeenCalled();
+    expect(mockQueryCurrentUser).toHaveBeenCalledWith({ skipErrorHandler: true });
     expect(state.currentUser).toEqual({
       name: 'Test User',
       access: 'admin',
@@ -85,7 +86,7 @@ describe('app getInitialState', () => {
     const state = await getInitialState();
 
     expect(mockReplace).toHaveBeenCalledWith(
-      expect.stringContaining('/user/login?redirect='),
+      expect.stringContaining('/auth/login?redirect='),
     );
     expect(state.currentUser).toBeUndefined();
   });
@@ -93,7 +94,7 @@ describe('app getInitialState', () => {
   it('should not fetch currentUser on login page', async () => {
     const { getInitialState } = await import('./app');
     mockHistory.location = {
-      pathname: '/user/login',
+      pathname: '/auth/login',
       search: '',
       hash: '',
     };
@@ -105,25 +106,26 @@ describe('app getInitialState', () => {
     expect(state.fetchUserInfo).toBeDefined();
   });
 
-  it('should encode redirect path correctly on 401', async () => {
+  it('should preserve the return URL when the unauthorized response has no body', async () => {
     const { getInitialState } = await import('./app');
     mockHistory.location = {
       pathname: '/admin/users',
       search: '?page=2',
       hash: '#section',
     };
-    mockQueryCurrentUser.mockRejectedValue(new Error('401'));
+    mockQueryCurrentUser.mockResolvedValue('');
 
     await getInitialState();
 
     expect(mockReplace).toHaveBeenCalledWith(
-      `/user/login?redirect=${encodeURIComponent('/admin/users?page=2#section')}`,
+      `/auth/login?redirect=${encodeURIComponent('/admin/users?page=2#section')}`,
     );
   });
 
   it('should include default settings in initial state', async () => {
     const { getInitialState } = await import('./app');
     mockQueryCurrentUser.mockResolvedValue({
+      success: true,
       data: { name: 'User' },
     });
 
@@ -135,6 +137,7 @@ describe('app getInitialState', () => {
   it('fetchUserInfo should return user data on success', async () => {
     const { getInitialState } = await import('./app');
     mockQueryCurrentUser.mockResolvedValue({
+      success: true,
       data: { name: 'Fetched User', access: 'user' },
     });
 

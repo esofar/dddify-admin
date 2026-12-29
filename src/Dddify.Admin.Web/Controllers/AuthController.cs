@@ -83,9 +83,15 @@ public class AuthController(
     [HttpPost("token/exchange", Name = "ExchangeRefreshToken")]
     [ProducesResponseType<ApiResult<string>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiResultWithErrors>(StatusCodes.Status400BadRequest)]
-    public async Task<string> ExchangeRefreshTokenAsync(CancellationToken cancellationToken)
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<string>> ExchangeRefreshTokenAsync(CancellationToken cancellationToken)
     {
         var refreshToken = HttpContext.GetRefreshTokenCookie();
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return Unauthorized();
+        }
+
         var deviceId = HttpContext.GetDeviceId();
 
         var result = await sender.Send(

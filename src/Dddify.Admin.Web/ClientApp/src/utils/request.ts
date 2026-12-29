@@ -80,11 +80,17 @@ async function refreshAccessToken(): Promise<API.ApiResultOfstring> {
         const { deviceId } = await getFingerprint();
 
         return await exchangeRefreshToken({
+          skipErrorHandler: true,
+          validateStatus: (status: number) => status >= 200 && status < 300,
           headers: {
             [DEVICE_ID_HEADER]: deviceId,
           },
         });
       } catch (error: any) {
+        if (error?.response?.status === 401) {
+          return { success: false };
+        }
+
         return {
           success: false,
           errorMessage:
@@ -138,7 +144,11 @@ export const authResponseInterceptor: [
       if (errorMessage) {
         message.error(errorMessage);
       }
-      setTimeout(() => history.push('/auth/login'), 100);
+      setTimeout(() => {
+        if (history.location.pathname !== '/auth/login') {
+          history.push('/auth/login');
+        }
+      }, 100);
       return response;
     }
 
