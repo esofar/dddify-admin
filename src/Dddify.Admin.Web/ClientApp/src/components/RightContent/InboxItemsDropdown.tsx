@@ -222,7 +222,10 @@ const InboxItemsDropdown = () => {
       const { success, data } = await getUnreadInboxItemCount();
       return success ? (data?.count ?? 0) : 0;
     },
-    refetchInterval: 60_000,
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.status === 'error' ? false : 60_000,
+    refetchOnWindowFocus: 'always',
   });
 
   const inboxQuery = useQuery({

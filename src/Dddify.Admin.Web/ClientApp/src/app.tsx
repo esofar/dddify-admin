@@ -196,6 +196,32 @@ export const request: RequestConfig = {
   ...errorConfig,
 };
 
+/**
+ * @name React Query 配置
+ * @description 收紧自动重试与重新拉取策略，避免后端异常时产生请求和提示风暴
+ */
+export const reactQuery = {
+  queryClient: {
+    defaultOptions: {
+      queries: {
+        retry: (failureCount: number, error: any) => {
+          if (failureCount >= 1) return false;
+
+          const status = error?.response?.status;
+
+          // 5xx 重试一次；4xx 和业务错误直接失败
+          if (status) return status >= 500;
+
+          // 无响应时仅对 Axios 网络层错误（超时、断网）重试一次
+          return Boolean(error?.config);
+        },
+        refetchOnWindowFocus: false,
+        staleTime: 30_000,
+      },
+    },
+  },
+};
+
 export function rootContainer(container: React.ReactNode) {
   return (
     <>
