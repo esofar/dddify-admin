@@ -47,3 +47,10 @@ it('treats a missing refresh cookie as a signed-out session', async () => {
   vi.runAllTimers();
   expect(history.push).not.toHaveBeenCalled();
 });
+
+it('leaves error notification to the request error handler', async () => {
+  const error = { response: { status: 504 }, config: { url: '/api/v1/me' } };
+
+  await expect(authResponseInterceptor[1](error)).rejects.toBe(error);
+  expect(message.error).not.toHaveBeenCalled();
+});

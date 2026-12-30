@@ -187,7 +187,25 @@ describe('requestErrorConfig', () => {
 
       errorHandler(error, {});
 
-      expect(message.error).toHaveBeenCalledWith('Response status:500');
+      expect(message.error).toHaveBeenCalledWith({
+        key: 'http-error-500',
+        content: '服务器内部错误',
+      });
+    });
+
+    it('should map 504 to a friendly message with a dedupe key', () => {
+      const error: any = new Error('Gateway Timeout');
+      error.response = {
+        status: 504,
+        data: {},
+      };
+
+      errorHandler(error, {});
+
+      expect(message.error).toHaveBeenCalledWith({
+        key: 'http-error-504',
+        content: '服务响应超时，请稍后重试',
+      });
     });
 
     it('should handle offline error', () => {
@@ -203,9 +221,11 @@ describe('requestErrorConfig', () => {
       try {
         errorHandler(error, {});
 
-        expect(message.error).toHaveBeenCalledWith(
-          'Network unavailable. Please check your connection and try again.',
-        );
+        expect(message.error).toHaveBeenCalledWith({
+          key: 'http-error-offline',
+          content:
+            'Network unavailable. Please check your connection and try again.',
+        });
       } finally {
         Object.defineProperty(navigator, 'onLine', {
           writable: true,
@@ -220,9 +240,22 @@ describe('requestErrorConfig', () => {
 
       errorHandler(error, {});
 
-      expect(message.error).toHaveBeenCalledWith(
-        'None response! Please retry.',
-      );
+      expect(message.error).toHaveBeenCalledWith({
+        key: 'http-error-network',
+        content: '网络错误',
+      });
+    });
+
+    it('should handle timeout error', () => {
+      const error: any = new Error('timeout of 10000ms exceeded');
+      error.code = 'ECONNABORTED';
+
+      errorHandler(error, {});
+
+      expect(message.error).toHaveBeenCalledWith({
+        key: 'http-error-timeout',
+        content: '请求超时',
+      });
     });
 
     it('should handle generic error', () => {
@@ -230,9 +263,10 @@ describe('requestErrorConfig', () => {
 
       errorHandler(error, {});
 
-      expect(message.error).toHaveBeenCalledWith(
-        'Request error, please retry.',
-      );
+      expect(message.error).toHaveBeenCalledWith({
+        key: 'request-error',
+        content: 'Request error, please retry.',
+      });
     });
   });
 

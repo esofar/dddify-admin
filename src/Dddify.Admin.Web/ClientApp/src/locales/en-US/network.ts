@@ -20,6 +20,10 @@ export default {
   'error.http.conflict':
     'The resource has been modified. Please refresh the page and try again',
   'error.http.internalServerError': 'Internal server error',
+  'error.http.badGateway': 'Bad gateway. Please try again later',
+  'error.http.serviceUnavailable':
+    'Service temporarily unavailable. Please try again later',
+  'error.http.gatewayTimeout': 'Gateway timeout. Please try again later',
   'error.http.network': 'Network error',
   'error.http.timeout': 'Request timed out',
   'error.http.unknown': 'Request failed. Please try again later',

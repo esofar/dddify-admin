@@ -22,7 +22,23 @@ const HTTP_ERROR_MESSAGE_MAP: Record<number, string> = {
   404: 'error.http.notFound',
   409: 'error.http.conflict',
   500: 'error.http.internalServerError',
+  502: 'error.http.badGateway',
+  503: 'error.http.serviceUnavailable',
+  504: 'error.http.gatewayTimeout',
 };
+
+const HTTP_ERROR_DEFAULT_MESSAGE_MAP: Record<number, string> = {
+  400: '请求参数错误',
+  403: '没有权限访问此资源',
+  404: '请求资源不存在',
+  409: '资源已被修改，请刷新页面后重试',
+  500: '服务器内部错误',
+  502: '网关错误，请稍后重试',
+  503: '服务暂时不可用，请稍后重试',
+  504: '服务响应超时，请稍后重试',
+};
+
+const DEFAULT_ERROR_MESSAGE = '请求失败，请稍后重试';
 
 let refreshAccessTokenPromise: Promise<API.ApiResultOfstring> | null = null;
 let accessToken = '';
@@ -39,22 +55,30 @@ export function getAccessToken() {
   return accessToken;
 }
 
-export function showHttpErrorMessage(error: any) {
+/**
+ * 将 HTTP / 网络错误转换为用户可读的提示文案。
+ * 提示统一由 requestErrorConfig 的 errorHandler 展示，响应拦截器只负责透传错误。
+ */
+export function getHttpErrorMessage(error: any) {
   const intl = getIntl();
   let messageId = 'error.http.network';
+  let defaultMessage = '网络错误';
 
   const status = error?.response?.status;
 
   if (status) {
     messageId = HTTP_ERROR_MESSAGE_MAP[status] || 'error.http.unknown';
+    defaultMessage =
+      HTTP_ERROR_DEFAULT_MESSAGE_MAP[status] || DEFAULT_ERROR_MESSAGE;
   } else if (
     error?.code === 'ECONNABORTED' ||
     error?.message?.includes('timeout')
   ) {
     messageId = 'error.http.timeout';
+    defaultMessage = '请求超时';
   }
 
-  message.error(intl.formatMessage({ id: messageId }));
+  return intl.formatMessage({ id: messageId, defaultMessage });
 }
 
 function getRequestPath(url: string) {
@@ -175,9 +199,7 @@ export const authResponseInterceptor: [
     }
   },
   (error: any) => {
-    if (error?.code !== 'ERR_CANCELED' && !error?.config?.skipErrorHandler) {
-      showHttpErrorMessage(error);
-    }
+    // 提示统一交给 Umi request 的 errorHandler，避免同一次失败被弹两次。
     return Promise.reject(error);
   },
 ];

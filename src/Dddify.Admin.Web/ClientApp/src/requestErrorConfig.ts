@@ -1,7 +1,11 @@
 import type { RequestConfig } from '@umijs/max';
 import { getIntl } from '@umijs/max';
 import { message, notification } from 'antd';
-import { authRequestInterceptor, authResponseInterceptor } from '@/utils/request';
+import {
+  authRequestInterceptor,
+  authResponseInterceptor,
+  getHttpErrorMessage,
+} from '@/utils/request';
 
 // 错误处理方案： 错误类型
 enum ErrorShowType {
@@ -74,19 +78,38 @@ export const errorConfig: RequestConfig = {
       } else if (error.response) {
         // Axios 的错误
         // 请求成功发出且服务器也响应了状态码，但状态代码超出了 2xx 的范围
-        message.error(`Response status:${error.response.status}`);
+        // 同一个 key 的提示会替换旧提示，避免并发请求失败时堆叠刷屏
+        message.error({
+          key: `http-error-${error.response.status}`,
+          content: getHttpErrorMessage(error),
+        });
       } else if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        message.error(
-          getIntl().formatMessage({
+        message.error({
+          key: 'http-error-offline',
+          content: getIntl().formatMessage({
             id: 'app.request.offline',
             defaultMessage:
               'Network unavailable. Please check your connection and try again.',
           }),
-        );
+        });
+      } else if (
+        error?.code === 'ECONNABORTED' ||
+        error?.message?.includes('timeout')
+      ) {
+        message.error({
+          key: 'http-error-timeout',
+          content: getHttpErrorMessage(error),
+        });
       } else if (error.request) {
-        message.error('None response! Please retry.');
+        message.error({
+          key: 'http-error-network',
+          content: getHttpErrorMessage(error),
+        });
       } else {
-        message.error('Request error, please retry.');
+        message.error({
+          key: 'request-error',
+          content: 'Request error, please retry.',
+        });
       }
     },
   },
