@@ -8,7 +8,7 @@ import {
 } from '@ant-design/pro-components';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from '@umijs/max';
-import { message, theme } from 'antd';
+import { Card, Col, Grid, message, Row, theme } from 'antd';
 import type { FC, ReactElement } from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { createUser, getUserDetail, updateUser } from '@/services/v1/user';
@@ -51,6 +51,11 @@ const UserForm: FC<UserFormProps> = ({
   const intl = useIntl();
   const queryClient = useQueryClient();
   const { token } = theme.useToken();
+  const { sm } = Grid.useBreakpoint();
+  const groupCardStyles = {
+    header: { paddingInline: token.padding },
+    body: { padding: token.padding, paddingBottom: 0 },
+  };
   const formRef = useRef<ProFormInstance<UserFormValues> | undefined>(
     undefined,
   );
@@ -146,9 +151,11 @@ const UserForm: FC<UserFormProps> = ({
         trigger={trigger}
         grid
         layout="horizontal"
-        labelCol={{ span: 5 }}
-        colProps={{ xs: 24, sm: 24 }}
-        width={560}
+        labelCol={{ xs: { span: 24 }, sm: { flex: '104px' } }}
+        wrapperCol={{ xs: { span: 24 }, sm: { flex: 1 } }}
+        labelWrap
+        colProps={{ span: 24 }}
+        width={680}
         autoComplete="off"
         formRef={formRef}
         open={open}
@@ -160,11 +167,11 @@ const UserForm: FC<UserFormProps> = ({
           if (!success) {
             messageApi.error(
               errorMessage ??
-              intl.formatMessage({
-                id: isEditing
-                  ? 'message.update.failure'
-                  : 'message.create.failure',
-              }),
+                intl.formatMessage({
+                  id: isEditing
+                    ? 'message.update.failure'
+                    : 'message.create.failure',
+                }),
             );
             return false;
           }
@@ -188,142 +195,153 @@ const UserForm: FC<UserFormProps> = ({
         drawerProps={{
           destroyOnHidden: true,
           maskClosable: false,
+          styles: {
+            body: { padding: sm ? token.paddingLG : token.padding },
+          },
         }}
       >
-        <div
-          style={{
-            width: '100%',
-            padding: `${token.paddingMD}px ${token.padding}px 0`,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            borderRadius: token.borderRadius,
-          }}
-        >
-          <ProFormText name="concurrencyStamp" hidden colProps={{ span: 0 }} />
-
-          <ProFormText
-            name="name"
-            label={<FormattedMessage id="user.label.name" />}
-            fieldProps={{
-              showCount: true,
-              maxLength: 20,
-            }}
-            rules={[requiredRule, noSpecialRule]}
-          />
-
-          <ProFormText
-            name="nickName"
-            label={<FormattedMessage id="user.label.nickName" />}
-            fieldProps={{
-              showCount: true,
-              maxLength: 20,
-            }}
-            rules={[noSpecialRule]}
-          />
-
-          <ProFormSelect
-            name="gender"
-            label={<FormattedMessage id="user.label.gender" />}
-            valueEnum={userGenderValueEnum}
-            rules={[requiredRule]}
-          />
-
-          <ProFormDatePicker
-            name="birthDate"
-            label={<FormattedMessage id="user.label.birthDate" />}
-            width="100%"
-          />
-
-          <ProFormText
-            name="email"
-            label={<FormattedMessage id="user.label.email" />}
-            fieldProps={{
-              showCount: true,
-              maxLength: 50,
-            }}
-            rules={[requiredRule, emailRule]}
-          />
-
-          <ProFormText
-            name="phoneNumber"
-            label={<FormattedMessage id="user.label.phoneNumber" />}
-            fieldProps={{
-              showCount: true,
-              maxLength: 11,
-            }}
-            rules={[requiredRule, phoneNumberRule]}
-          />
-
-          <ProFormTreeSelect
-            name="departmentId"
-            label={<FormattedMessage id="user.label.departmentId" />}
-            fieldProps={{
-              treeData: departments,
-              allowClear: true,
-              showSearch: true,
-              treeNodeFilterProp: 'name',
-              treeDataSimpleMode: true,
-              treeDefaultExpandAll: true,
-              treeLine: true,
-              fieldNames: {
-                label: 'name',
-                value: 'id',
-              },
-            }}
-            rules={[requiredRule]}
-          />
-
-        </div>
-
-        {!isEditing && (
-          <div
-            style={{
-              width: '100%',
-              marginTop: token.margin,
-              padding: `${token.paddingMD}px ${token.padding}px 0`,
-              border: `1px solid ${token.colorBorderSecondary}`,
-              borderRadius: token.borderRadius,
-            }}
+        <Col span={24}>
+          <Card
+            size="small"
+            title={<FormattedMessage id="user.form.profile" />}
+            styles={groupCardStyles}
           >
-            <ProFormText.Password
-              name="password"
-              label={<FormattedMessage id="user.label.password" />}
-              tooltip={<FormattedMessage id="user.label.password.tooltip" />}
-              fieldProps={{
-                showCount: false,
-                maxLength: 16,
-                autoComplete: 'new-password',
-              }}
-              rules={[requiredRule, passwordRule]}
-            />
-            <ProFormText.Password
-              name="confirmPassword"
-              label={<FormattedMessage id="user.label.confirmPassword" />}
-              tooltip={<FormattedMessage id="user.label.confirmPassword.tooltip" />}
-              dependencies={['password']}
-              fieldProps={{
-                showCount: false,
-                maxLength: 16,
-                autoComplete: 'new-password',
-              }}
-              rules={[
-                requiredRule,
-                ({ getFieldValue }) => ({
-                  validator(_, value) {
-                    if (!value || getFieldValue('password') === value) {
-                      return Promise.resolve();
-                    }
-                    return Promise.reject(
-                      new Error(
-                        intl.formatMessage({
-                          id: 'form.rules.confirmPassword',
-                        }),
-                      ),
-                    );
+            <Row gutter={token.margin}>
+              <ProFormText
+                name="concurrencyStamp"
+                hidden
+                colProps={{ span: 0 }}
+              />
+
+              <ProFormText
+                name="name"
+                colProps={{ xs: 24, sm: 12 }}
+                label={<FormattedMessage id="user.label.name" />}
+                fieldProps={{
+                  showCount: true,
+                  maxLength: 20,
+                }}
+                rules={[requiredRule, noSpecialRule]}
+              />
+
+              <ProFormText
+                name="nickName"
+                colProps={{ xs: 24, sm: 12 }}
+                label={<FormattedMessage id="user.label.nickName" />}
+                fieldProps={{
+                  showCount: true,
+                  maxLength: 20,
+                }}
+                rules={[noSpecialRule]}
+              />
+
+              <ProFormSelect
+                name="gender"
+                colProps={{ xs: 24, sm: 12 }}
+                label={<FormattedMessage id="user.label.gender" />}
+                valueEnum={userGenderValueEnum}
+                rules={[requiredRule]}
+              />
+
+              <ProFormDatePicker
+                name="birthDate"
+                colProps={{ xs: 24, sm: 12 }}
+                label={<FormattedMessage id="user.label.birthDate" />}
+                width="100%"
+              />
+
+              <ProFormText
+                name="email"
+                label={<FormattedMessage id="user.label.email" />}
+                fieldProps={{
+                  showCount: true,
+                  maxLength: 50,
+                }}
+                rules={[requiredRule, emailRule]}
+              />
+
+              <ProFormText
+                name="phoneNumber"
+                label={<FormattedMessage id="user.label.phoneNumber" />}
+                fieldProps={{
+                  showCount: true,
+                  maxLength: 11,
+                }}
+                rules={[requiredRule, phoneNumberRule]}
+              />
+
+              <ProFormTreeSelect
+                name="departmentId"
+                label={<FormattedMessage id="user.label.departmentId" />}
+                fieldProps={{
+                  treeData: departments,
+                  allowClear: true,
+                  showSearch: true,
+                  treeNodeFilterProp: 'name',
+                  treeDataSimpleMode: true,
+                  treeDefaultExpandAll: true,
+                  treeLine: true,
+                  fieldNames: {
+                    label: 'name',
+                    value: 'id',
                   },
-                }),
-              ]}
-            />
-          </div>
+                }}
+                rules={[requiredRule]}
+              />
+            </Row>
+          </Card>
+        </Col>
+        {!isEditing && (
+          <Col span={24} style={{ marginTop: token.marginLG }}>
+            <Card
+              size="small"
+              title={<FormattedMessage id="user.form.passwordSetup" />}
+              styles={groupCardStyles}
+            >
+              <Row gutter={token.margin}>
+                <ProFormText.Password
+                  name="password"
+                  label={<FormattedMessage id="user.label.password" />}
+                  extra={
+                    <FormattedMessage id="user.form.passwordRequirements" />
+                  }
+                  fieldProps={{
+                    showCount: false,
+                    maxLength: 16,
+                    autoComplete: 'new-password',
+                  }}
+                  rules={[requiredRule, passwordRule]}
+                />
+                <ProFormText.Password
+                  name="confirmPassword"
+                  label={<FormattedMessage id="user.label.confirmPassword" />}
+                  dependencies={['password']}
+                  fieldProps={{
+                    showCount: false,
+                    maxLength: 16,
+                    autoComplete: 'new-password',
+                  }}
+                  rules={[
+                    requiredRule,
+                    ({ getFieldValue }) => ({
+                      validator(_, value) {
+                        if (!value || getFieldValue('password') === value) {
+                          return Promise.resolve();
+                        }
+                        return Promise.reject(
+                          new Error(
+                            intl.formatMessage({
+                              id: 'form.rules.confirmPassword',
+                            }),
+                          ),
+                        );
+                      },
+                    }),
+                  ]}
+                />
+              </Row>
+            </Card>
+          </Col>
         )}
       </DrawerForm>
     </>
