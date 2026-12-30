@@ -1,8 +1,4 @@
-import {
-  CloseOutlined,
-  UserAddOutlined,
-  UserOutlined,
-} from '@ant-design/icons';
+import { CloseOutlined, UserOutlined } from '@ant-design/icons';
 import type { ProColumns } from '@ant-design/pro-components';
 import { ProForm, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
@@ -21,7 +17,7 @@ import {
   Input,
   Modal,
   Row,
-  Tag,
+  Select,
   Typography,
   theme,
 } from 'antd';
@@ -29,7 +25,9 @@ import type { Key } from 'react';
 import { useState } from 'react';
 
 export type UserOption = {
+  /** 用户 ID。 */
   value: string;
+  /** 回显名称。缺失时显示“用户不可用”。 */
   label?: string;
 };
 
@@ -83,18 +81,18 @@ function UserPickerDialog({
 }: DialogProps) {
   const intl = useIntl();
   const { token } = theme.useToken();
-  const [selection, setSelection] = useState(initialSelection);
+  const [draftSelection, setDraftSelection] = useState(initialSelection);
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState({ current: 1, pageSize: 10 });
   const [limitExceeded, setLimitExceeded] = useState(false);
   const query = useQuery({
-    queryKey: ['users', 'options', keyword, page],
+    queryKey: ['components', 'users', keyword, page],
     enabled: open,
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
       const result = await request<API.ApiResult & { data?: UserPage }>(
-        '/api/v1/users/options',
+        '/api/v1/components/users',
         {
           params: { keyword, ...page },
           signal,
@@ -109,16 +107,22 @@ function UserPickerDialog({
   });
 
   const rows = query.data?.items ?? [];
-  const selectedKeys = selection.map((option) => option.value);
-  const count = intl.formatMessage(
+  const selectedKeys = draftSelection.map(({ value }) => value);
+  const selectionCount = draftSelection.length;
+  const hasReachedLimit = maxCount !== undefined && selectionCount >= maxCount;
+  const isOverLimit = maxCount !== undefined && selectionCount > maxCount;
+  const canConfirm =
+    !disabled && (multiple || selectionCount > 0) && !isOverLimit;
+  const selectionCountLabel = intl.formatMessage(
     {
       id:
         maxCount === undefined
           ? 'component.userSelect.count'
           : 'component.userSelect.countWithLimit',
     },
-    { count: selection.length, max: maxCount },
+    { count: selectionCount, max: maxCount },
   );
+  const searchLabel = intl.formatMessage({ id: 'component.userSelect.search' });
   const unavailable = intl.formatMessage({
     id: 'component.userSelect.unavailable',
   });
@@ -151,24 +155,27 @@ function UserPickerDialog({
     },
   ];
 
-  function changeSelection(keys: Key[]) {
-    if (
+  function updateDraftSelection(keys: Key[]) {
+    // 已有选择超限时，允许继续移除，直到降到上限以内。
+    const exceedsLimitWithoutRemoving =
       maxCount !== undefined &&
       keys.length > maxCount &&
-      keys.length >= selection.length
-    ) {
+      keys.length >= selectionCount;
+    if (exceedsLimitWithoutRemoving) {
       setLimitExceeded(true);
       return;
     }
 
-    const options = new Map(selection.map((option) => [option.value, option]));
+    const optionsById = new Map(
+      draftSelection.map((option) => [option.value, option]),
+    );
     rows.forEach((row) => {
-      options.set(row.id, { value: row.id, label: row.name });
+      optionsById.set(row.id, { value: row.id, label: row.name });
     });
-    const next = keys
-      .map((key) => options.get(String(key)))
+    const nextSelection = keys
+      .map((key) => optionsById.get(String(key)))
       .filter((option) => option !== undefined);
-    setSelection(next);
+    setDraftSelection(nextSelection);
     setLimitExceeded(false);
   }
 
@@ -177,13 +184,9 @@ function UserPickerDialog({
     selectedRowKeys: selectedKeys,
     preserveSelectedRowKeys: true,
     hideSelectAll: maxCount !== undefined,
-    onChange: changeSelection,
+    onChange: updateDraftSelection,
     getCheckboxProps: ({ id }) => ({
-      disabled:
-        disabled ||
-        (maxCount !== undefined &&
-          selection.length >= maxCount &&
-          !selectedKeys.includes(id)),
+      disabled: disabled || (hasReachedLimit && !selectedKeys.includes(id)),
     }),
   };
 
@@ -194,13 +197,8 @@ function UserPickerDialog({
       title={intl.formatMessage({ id: 'component.userSelect.modal.title' })}
       onCancel={onCancel}
       afterClose={afterClose}
-      onOk={() => onConfirm(selection)}
-      okButtonProps={{
-        disabled:
-          disabled ||
-          (!multiple && !selection.length) ||
-          (maxCount !== undefined && selection.length > maxCount),
-      }}
+      onOk={() => onConfirm(draftSelection)}
+      okButtonProps={{ disabled: !canConfirm }}
     >
       <Row gutter={[16, 16]}>
         <Col xs={24} md={16}>
@@ -208,12 +206,8 @@ function UserPickerDialog({
             <Input.Search
               allowClear
               maxLength={100}
-              aria-label={intl.formatMessage({
-                id: 'component.userSelect.search',
-              })}
-              placeholder={intl.formatMessage({
-                id: 'component.userSelect.search',
-              })}
+              aria-label={searchLabel}
+              placeholder={searchLabel}
               onSearch={(value) => {
                 setKeyword(value.trim());
                 setPage((previous) => ({ ...previous, current: 1 }));
@@ -267,16 +261,18 @@ function UserPickerDialog({
           <Card
             size="small"
             styles={{ header: { backgroundColor: token.colorFillAlter } }}
-            title={<span aria-live="polite">{count}</span>}
+            title={<span aria-live="polite">{selectionCountLabel}</span>}
           >
-            {limitExceeded && <Alert type="warning" showIcon title={count} />}
-            {selection.length ? (
+            {limitExceeded && (
+              <Alert type="warning" showIcon title={selectionCountLabel} />
+            )}
+            {selectionCount > 0 ? (
               <Flex
                 vertical
                 gap={4}
                 style={{ maxHeight: 340, overflowY: 'auto' }}
               >
-                {selection.map((option) => (
+                {draftSelection.map((option) => (
                   <Flex
                     align="center"
                     justify="space-between"
@@ -298,7 +294,7 @@ function UserPickerDialog({
                       )}
                       disabled={disabled}
                       onClick={() =>
-                        changeSelection(
+                        updateDraftSelection(
                           selectedKeys.filter((key) => key !== option.value),
                         )
                       }
@@ -323,13 +319,12 @@ function UserPickerDialog({
 
 function UserPicker(props: PickerProps) {
   const intl = useIntl();
-  const { token } = theme.useToken();
   const { componentDisabled } = ConfigProvider.useConfig();
   const { status } = Form.Item.useStatus();
   const [open, setOpen] = useState(false);
   const [dialogMounted, setDialogMounted] = useState(false);
   const disabled = Boolean(props.disabled || componentDisabled);
-  const selected = props.multiple
+  const committedSelection = props.multiple
     ? (props.value ?? [])
     : props.value
       ? [props.value]
@@ -337,8 +332,18 @@ function UserPicker(props: PickerProps) {
   const unavailable = intl.formatMessage({
     id: 'component.userSelect.unavailable',
   });
+  const placeholder = intl.formatMessage({
+    id: 'component.userSelect.modal.title',
+  });
+  const selectValue = props.multiple
+    ? committedSelection.map(({ value }) => value)
+    : committedSelection[0]?.value;
+  const selectOptions = committedSelection.map(({ value, label }) => ({
+    value,
+    label: label ?? unavailable,
+  }));
 
-  function commit(selection: UserOption[]) {
+  function commitSelection(selection: UserOption[]) {
     if (disabled) return;
     if (props.multiple) {
       props.onChange?.(selection);
@@ -348,93 +353,77 @@ function UserPicker(props: PickerProps) {
   }
 
   return (
-    <Flex vertical gap={8} align="start">
-      <Button
+    <>
+      <Select<string | string[] | undefined>
         id={props.id}
-        icon={<UserAddOutlined />}
+        style={{ width: '100%' }}
+        mode={props.multiple ? 'multiple' : undefined}
+        value={selectValue}
+        options={selectOptions}
+        placeholder={placeholder}
+        allowClear
+        showSearch={false}
+        maxTagCount={props.multiple ? 'responsive' : undefined}
+        open={false}
         disabled={disabled}
-        aria-label={intl.formatMessage({
-          id: 'component.userSelect.modal.title',
-        })}
+        aria-label={placeholder}
         aria-describedby={props['aria-describedby']}
         aria-haspopup="dialog"
-        aria-expanded={open}
         aria-invalid={status === 'error'}
-        onClick={() => {
-          if (dialogMounted) return;
+        status={status === 'error' || status === 'warning' ? status : undefined}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen || dialogMounted) return;
           setDialogMounted(true);
           setOpen(true);
         }}
-      >
-        {intl.formatMessage({ id: 'component.userSelect.modal.title' })}
-      </Button>
-      {!!selected.length && (
-        <Flex
-          wrap="wrap"
-          gap={4}
-          style={{ maxHeight: token.controlHeight * 3, overflowY: 'auto' }}
-        >
-          {selected.map((option) => (
-            <Tag
-              key={option.value}
-              color={option.label ? undefined : 'warning'}
-              title={option.label ?? option.value}
-              closable={
-                disabled
-                  ? false
-                  : {
-                      'aria-label': intl.formatMessage(
-                        { id: 'component.userSelect.remove' },
-                        { name: option.label ?? unavailable },
-                      ),
-                    }
-              }
-              onClose={(event) => {
-                event.preventDefault();
-                commit(selected.filter((item) => item.value !== option.value));
-              }}
-            >
-              {option.label ?? unavailable}
-            </Tag>
-          ))}
-          {props.multiple && selected.length > 1 && (
-            <Button
-              type="link"
-              size="small"
-              disabled={disabled}
-              onClick={() => commit([])}
-            >
-              {intl.formatMessage({ id: 'component.userSelect.clear' })}
-            </Button>
-          )}
-        </Flex>
-      )}
+        onChange={(value) => {
+          const remaining = Array.isArray(value) ? value : [value];
+          commitSelection(
+            committedSelection.filter((option) =>
+              remaining.includes(option.value),
+            ),
+          );
+        }}
+      />
       {dialogMounted && (
         <UserPickerDialog
           open={open}
-          initialSelection={selected}
+          initialSelection={committedSelection}
           multiple={Boolean(props.multiple)}
           maxCount={props.multiple ? props.maxCount : undefined}
           disabled={disabled}
           onCancel={() => setOpen(false)}
           afterClose={() => setDialogMounted(false)}
           onConfirm={(selection) => {
-            commit(selection);
+            commitSelection(selection);
             setOpen(false);
           }}
         />
       )}
-    </Flex>
+    </>
   );
 }
 
-type ProFormUserSelectProps = Pick<
-  FormItemProps,
-  'name' | 'label' | 'rules'
-> & {
+export type ProFormUserSelectProps = {
+  /** 表单字段名，支持嵌套路径。 */
+  name?: FormItemProps['name'];
+  /** 表单标签。 */
+  label?: FormItemProps['label'];
+  /** 表单校验规则。 */
+  rules?: FormItemProps['rules'];
+  /** 禁止选择和清空，也继承表单的禁用状态。 */
   disabled?: boolean;
-} & ({ multiple?: false } | { multiple: true; maxCount?: number });
+} & (
+  | { /** 单选，清空后表单值为 null。 */ multiple?: false }
+  | {
+      /** 多选，清空后表单值为空数组。 */
+      multiple: true;
+      /** 最多允许选择的用户数，省略时不限。 */
+      maxCount?: number;
+    }
+);
 
+/** 表单中的用户选择框，确认弹窗后将 UserOption 或 UserOption[] 写入表单。 */
 export default function ProFormUserSelect({
   name,
   label,

@@ -22,9 +22,29 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it('displays and clears a single selection in the form field', () => {
+  const onValuesChange = vi.fn();
+  render(
+    <Form
+      initialValues={{ leader: { value: 'existing', label: 'Existing' } }}
+      onValuesChange={onValuesChange}
+    >
+      <ProFormUserSelect name="leader" label="Department leader" />
+    </Form>,
+  );
+
+  expect(screen.getByText('Existing')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /clear/i }));
+  expect(onValuesChange).toHaveBeenCalledWith(
+    { leader: null },
+    expect.anything(),
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 it('preserves users across pages and only commits changes on confirmation', async () => {
   vi.mocked(request).mockImplementation(async (path, options) => {
-    expect(path).toBe('/api/v1/users/options');
+    expect(path).toBe('/api/v1/components/users');
     const current = options?.params?.current;
     return {
       success: true,
@@ -53,10 +73,10 @@ it('preserves users across pages and only commits changes on confirmation', asyn
     </QueryClientProvider>,
   );
 
-  const trigger = screen.getByRole('button', {
+  const trigger = screen.getByRole('combobox', {
     name: 'component.userSelect.modal.title',
   });
-  fireEvent.click(trigger);
+  fireEvent.mouseDown(trigger);
   const dialog = await screen.findByRole('dialog');
   const aliceRow = (await within(dialog).findByText('Alice')).closest('tr');
   if (!aliceRow) throw new Error('Alice must be rendered in a table row');
@@ -82,7 +102,7 @@ it('preserves users across pages and only commits changes on confirmation', asyn
   );
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  fireEvent.click(trigger);
+  fireEvent.mouseDown(trigger);
   const reopened = await screen.findByRole('dialog');
   fireEvent.click(
     within(reopened).getAllByRole('button', {
@@ -95,11 +115,10 @@ it('preserves users across pages and only commits changes on confirmation', asyn
   expect(onValuesChange).toHaveBeenCalledTimes(1);
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  fireEvent.click(
-    screen.getByRole('button', { name: 'component.userSelect.clear' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: /clear/i }));
   expect(onValuesChange).toHaveBeenLastCalledWith(
     { users: [] },
     expect.anything(),
   );
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

@@ -9,7 +9,6 @@ export default {
   'component.userSelect.emptySelection': 'No users selected',
   'component.userSelect.unavailable': 'Unavailable user',
   'component.userSelect.remove': 'Remove {name}',
-  'component.userSelect.clear': 'Clear selection',
   'component.userSelect.loadError': 'Could not load users',
   'component.userSelect.retry': 'Retry',
   'component.switchRole.tooltip': 'Switch Role',

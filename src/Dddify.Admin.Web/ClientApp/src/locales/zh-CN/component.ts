@@ -9,7 +9,6 @@ export default {
   'component.userSelect.emptySelection': '暂无已选用户',
   'component.userSelect.unavailable': '用户不可用',
   'component.userSelect.remove': '移除 {name}',
-  'component.userSelect.clear': '清空选择',
   'component.userSelect.loadError': '加载用户失败',
   'component.userSelect.retry': '重试',
   'component.switchRole.tooltip': '切换角色',

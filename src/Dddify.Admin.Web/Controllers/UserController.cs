@@ -4,7 +4,6 @@ using Dddify.Admin.Application.Queries.Departments;
 using Dddify.Admin.Application.Queries.Roles;
 using Dddify.Admin.Application.Queries.Users;
 using Dddify.Admin.Web.Requests.Users;
-using System.ComponentModel.DataAnnotations;
 
 namespace Dddify.Admin.Web.Controllers;
 
@@ -15,18 +14,6 @@ namespace Dddify.Admin.Web.Controllers;
 [Route("api/v1/users")]
 public class UserController(ISender sender) : BaseController
 {
-    /// <summary>分页查询可供表单选择的启用用户。</summary>
-    [HttpGet("options", Name = "ListUserOptions")]
-    [ProducesResponseType<ApiResult<PagedResult<UserOptionDto>>>(StatusCodes.Status200OK)]
-    public Task<IPagedResult<UserOptionDto>> ListUserOptionsAsync(
-        [FromQuery, Range(1, int.MaxValue / 50)] int current = 1,
-        [FromQuery, Range(1, 50)] int pageSize = 10,
-        [FromQuery, StringLength(100)] string? keyword = null,
-        CancellationToken cancellationToken = default)
-    {
-        return sender.Send(new ListUserOptionsQuery(current, pageSize, keyword), cancellationToken);
-    }
-
     /// <summary>
     /// 查询用户列表。
     /// </summary>

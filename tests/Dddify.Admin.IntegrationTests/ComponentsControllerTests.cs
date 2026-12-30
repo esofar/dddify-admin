@@ -8,13 +8,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dddify.Admin.IntegrationTests;
 
-public class UserControllerTests
+public class ComponentsControllerTests
 {
     [Fact]
     public async Task User_Options_Require_Authentication_Without_A_Permission_Code()
     {
         var builder = WebApplication.CreateBuilder();
-        builder.Services.AddControllers().AddApplicationPart(typeof(UserController).Assembly);
+        builder.Services.AddControllers().AddApplicationPart(typeof(ComponentsController).Assembly);
         await using var app = builder.Build();
         app.MapControllers();
 
@@ -24,9 +24,9 @@ public class UserControllerTests
         var endpoint = Assert.Single(endpoints, route =>
             route.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "ListUserOptions");
 
-        Assert.Equal("api/v1/users/options", endpoint.RoutePattern.RawText);
+        Assert.Equal("api/v1/components/users", endpoint.RoutePattern.RawText);
         Assert.Equal("GET", Assert.Single(endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods));
-        Assert.Equal(typeof(UserController), endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.AsType());
+        Assert.Equal(typeof(ComponentsController), endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.AsType());
         Assert.NotEmpty(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>());
         Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
         Assert.Empty(endpoint.Metadata.GetOrderedMetadata<PermissionAttribute>());
