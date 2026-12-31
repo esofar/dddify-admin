@@ -7,10 +7,11 @@ import {
   ProFormTextArea,
 } from '@ant-design/pro-components';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { FormattedMessage, useIntl } from '@umijs/max';
-import { message, theme } from 'antd';
+import { FormattedMessage } from '@umijs/max';
+import { theme } from 'antd';
 import type { FC, ReactElement } from 'react';
 import { useCallback, useRef, useState } from 'react';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import { createRole, getRoleDetail, updateRole } from '@/services/v1/role';
 import { noSpecialRule, requiredRule } from '@/utils/rules';
 
@@ -29,16 +30,17 @@ type RoleFormProps = {
 };
 
 const RoleForm: FC<RoleFormProps> = ({ trigger, role, onSuccess }) => {
-  const intl = useIntl();
   const queryClient = useQueryClient();
   const { token } = theme.useToken();
   const formRef = useRef<ProFormInstance<RoleFormValues> | undefined>(
     undefined,
   );
   const [open, setOpen] = useState(false);
-  const [messageApi, contextHolder] = message.useMessage();
+  const { contextHolder, messageApi, createMessage, updateMessage } =
+    useActionMessage();
 
   const isEditing = Boolean(role?.id);
+  const notify = isEditing ? updateMessage : createMessage;
 
   const saveMutation = useMutation({
     mutationFn: async (values: RoleFormValues) => {
@@ -126,28 +128,11 @@ const RoleForm: FC<RoleFormProps> = ({ trigger, role, onSuccess }) => {
         open={open}
         onOpenChange={handleOpenChange}
         onFinish={async (values) => {
-          const { success, errorMessage } =
-            await saveMutation.mutateAsync(values);
+          const result = await saveMutation.mutateAsync(values);
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ??
-                intl.formatMessage({
-                  id: isEditing
-                    ? 'message.update.failure'
-                    : 'message.create.failure',
-                }),
-            );
+          if (!notify(result)) {
             return false;
           }
-
-          messageApi.success(
-            intl.formatMessage({
-              id: isEditing
-                ? 'message.update.success'
-                : 'message.create.success',
-            }),
-          );
           queryClient.invalidateQueries({ queryKey: ['roles'] });
           onSuccess?.();
           return true;

@@ -15,6 +15,10 @@ export default {
   'message.assign.failure': 'Failed to assign',
   'message.order.success': 'Sorted successfully',
   'message.order.failure': 'Failed to sort',
+  'message.publish.success': 'Published successfully',
+  'message.publish.failure': 'Failed to publish',
+  'message.withdraw.success': 'Withdrawn successfully',
+  'message.withdraw.failure': 'Failed to withdraw',
 
   'common.button.create': 'Create',
   'common.button.update': 'Update',

@@ -7,10 +7,11 @@ import {
 } from '@ant-design/icons';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { DragSortTable } from '@ant-design/pro-components';
-import { FormattedMessage, useAccess, useIntl } from '@umijs/max';
-import { Button, Divider, message, Modal, Space, Tag, Tooltip } from 'antd';
+import { FormattedMessage, useAccess } from '@umijs/max';
+import { Button, Divider, Modal, Space, Tag, Tooltip } from 'antd';
 import type { FC, MutableRefObject } from 'react';
 import { useCallback, useMemo } from 'react';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import {
   deleteLookupItem,
   disableLookupItem,
@@ -36,9 +37,14 @@ const LookupItemList: FC<LookupItemListProps> = ({
   actionRef,
   onSuccess,
 }) => {
-  const intl = useIntl();
   const access = useAccess();
-  const [messageApi, contextHolder] = message.useMessage();
+  const {
+    contextHolder,
+    disableMessage,
+    enableMessage,
+    deleteMessage,
+    orderMessage,
+  } = useActionMessage();
   const [modalApi, modalContextHolder] = Modal.useModal();
 
   const lookupId = lookup?.id;
@@ -50,86 +56,68 @@ const LookupItemList: FC<LookupItemListProps> = ({
         id: string;
         itemId: string;
       }) => Promise<API.ApiResult>,
-      successMessageId: string,
-      failureMessageId: string,
+      notify: (result: API.ApiResult) => boolean,
     ) => {
       if (!lookupId) {
         return;
       }
 
-      const { success, errorMessage } = await action({
+      const result = await action({
         id: lookupId,
         itemId: item.id,
       });
 
-      if (!success) {
-        messageApi.error(
-          errorMessage ?? intl.formatMessage({ id: failureMessageId }),
-        );
+      if (!notify(result)) {
         return;
       }
-
-      messageApi.success(intl.formatMessage({ id: successMessageId }));
       onSuccess?.();
     },
-    [intl, lookupId, messageApi, onSuccess],
+    [lookupId, onSuccess],
   );
 
   const handleDisable = useCallback(
     (item: API.LookupItemDto) => {
       modalApi.confirm({
         title: <FormattedMessage id="lookup.item.confirm.disable.title" />,
-        content: <FormattedMessage id="lookup.item.confirm.disable.description" />,
+        content: (
+          <FormattedMessage id="lookup.item.confirm.disable.description" />
+        ),
         okButtonProps: {
           danger: true,
         },
-        onOk: () =>
-          runItemAction(
-            item,
-            disableLookupItem,
-            'message.disable.success',
-            'message.disable.failure',
-          ),
+        onOk: () => runItemAction(item, disableLookupItem, disableMessage),
       });
     },
-    [modalApi, runItemAction],
+    [disableMessage, modalApi, runItemAction],
   );
 
   const handleEnable = useCallback(
     (item: API.LookupItemDto) => {
       modalApi.confirm({
         title: <FormattedMessage id="lookup.item.confirm.enable.title" />,
-        content: <FormattedMessage id="lookup.item.confirm.enable.description" />,
-        onOk: () =>
-          runItemAction(
-            item,
-            enableLookupItem,
-            'message.enable.success',
-            'message.enable.failure',
-          ),
+        content: (
+          <FormattedMessage id="lookup.item.confirm.enable.description" />
+        ),
+        onOk: () => runItemAction(item, enableLookupItem, enableMessage),
       });
     },
-    [modalApi, runItemAction],
+    [enableMessage, modalApi, runItemAction],
   );
 
   const handleDelete = useCallback(
     (item: API.LookupItemDto) => {
       modalApi.confirm({
         title: <FormattedMessage id="lookup.item.confirm.delete.title" />,
-        content: <FormattedMessage id="lookup.item.confirm.delete.description" />,
+        content: (
+          <FormattedMessage id="lookup.item.confirm.delete.description" />
+        ),
         okButtonProps: {
           danger: true,
         },
-        onOk: () =>
-          runItemAction(
-            item,
-            deleteLookupItem,
-            'message.delete.success',
-            'message.delete.failure',
-          ),
+        onOk: () => runItemAction(item, deleteLookupItem, deleteMessage),
       });
     },
-    [modalApi, runItemAction],
+    [deleteMessage, modalApi, runItemAction],
   );
 
   const columns = useMemo<ProColumns<API.LookupItemDto>[]>(
@@ -192,25 +180,25 @@ const LookupItemList: FC<LookupItemListProps> = ({
 
             {record.isEnabled
               ? access.has(LOOKUP_PERMISSIONS.disableItem) && (
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  icon={<CloseCircleOutlined />}
-                  onClick={() => handleDisable(record)}
-                >
-                  <FormattedMessage id="common.button.disable" />
-                </Button>
+                  <Button
+                    type="link"
+                    size="small"
+                    danger
+                    icon={<CloseCircleOutlined />}
+                    onClick={() => handleDisable(record)}
+                  >
+                    <FormattedMessage id="common.button.disable" />
+                  </Button>
                 )
               : access.has(LOOKUP_PERMISSIONS.enableItem) && (
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<CheckCircleOutlined />}
-                  onClick={() => handleEnable(record)}
-                >
-                  <FormattedMessage id="common.button.enable" />
-                </Button>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<CheckCircleOutlined />}
+                    onClick={() => handleEnable(record)}
+                  >
+                    <FormattedMessage id="common.button.enable" />
+                  </Button>
                 )}
 
             {access.has(LOOKUP_PERMISSIONS.deleteItem) && (
@@ -257,22 +245,14 @@ const LookupItemList: FC<LookupItemListProps> = ({
             return;
           }
 
-          const { success, errorMessage } = await sortLookupItems(
+          const result = await sortLookupItems(
             { id: lookupId },
             list.map((item) => item.id),
           );
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ??
-                intl.formatMessage({ id: 'message.order.failure' }),
-            );
+          if (!orderMessage(result)) {
             return;
           }
-
-          messageApi.success(
-            intl.formatMessage({ id: 'message.order.success' }),
-          );
           onSuccess?.();
         }}
         request={async () => {

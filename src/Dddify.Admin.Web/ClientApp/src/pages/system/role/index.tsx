@@ -7,19 +7,11 @@ import {
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { FormattedMessage, useAccess, useIntl } from '@umijs/max';
-import {
-  Button,
-  Divider,
-  message,
-  Modal,
-  Space,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { FormattedMessage, useAccess } from '@umijs/max';
+import { Button, Divider, Modal, Space, Tag, Tooltip, Typography } from 'antd';
 import type { FC } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import { deleteRole, searchRoles } from '@/services/v1/role';
 import AssignPermissionsForm from './components/AssignPermissionsForm';
 import RoleForm from './components/RoleForm';
@@ -28,11 +20,10 @@ import { ROLE_PERMISSIONS } from './data';
 const { Text } = Typography;
 
 const RolePage: FC = () => {
-  const intl = useIntl();
   const access = useAccess();
   const queryClient = useQueryClient();
   const actionRef = useRef<ActionType | null>(null);
-  const [messageApi, contextHolder] = message.useMessage();
+  const { contextHolder, deleteMessage } = useActionMessage();
   const [modalApi, modalContextHolder] = Modal.useModal();
   const [assigningRole, setAssigningRole] = useState<API.RoleListDto>();
 
@@ -50,21 +41,16 @@ const RolePage: FC = () => {
           danger: true,
         },
         onOk: async () => {
-          const { success, errorMessage } = await deleteRole({ id: role.id });
+          const result = await deleteRole({ id: role.id });
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ?? intl.formatMessage({ id: 'message.delete.failure' }),
-            );
+          if (!deleteMessage(result)) {
             return;
           }
-
-          messageApi.success(intl.formatMessage({ id: 'message.delete.success' }));
           reloadTable();
         },
       });
     },
-    [intl, messageApi, modalApi, reloadTable],
+    [deleteMessage, modalApi, reloadTable],
   );
 
   const columns = useMemo<ProColumns<API.RoleListDto>[]>(

@@ -1,10 +1,11 @@
 import { DrawerForm } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormattedMessage, useIntl } from '@umijs/max';
+import { FormattedMessage } from '@umijs/max';
 import type { TreeDataNode, TreeProps } from 'antd';
-import { Button, message, Space, Tree, Typography, theme } from 'antd';
+import { Button, Space, Tree, Typography, theme } from 'antd';
 import type { FC } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import { getAllPermissions } from '@/services/v1/permission';
 import { assignRolePermissions, getRolePermissions } from '@/services/v1/role';
 import { permissionTypeValueEnum } from '../../permission/data';
@@ -27,10 +28,9 @@ const AssignPermissionsForm: FC<AssignPermissionsFormProps> = ({
   onOpenChange,
   onSuccess,
 }) => {
-  const intl = useIntl();
   const queryClient = useQueryClient();
   const { token } = theme.useToken();
-  const [messageApi, contextHolder] = message.useMessage();
+  const { contextHolder, assignMessage } = useActionMessage();
   const [checkedKeys, setCheckedKeys] = useState<React.Key[]>([]);
   const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([]);
 
@@ -202,19 +202,11 @@ const AssignPermissionsForm: FC<AssignPermissionsFormProps> = ({
         open={open}
         onOpenChange={onOpenChange}
         onFinish={async () => {
-          const { success, errorMessage } = await saveMutation.mutateAsync();
+          const result = await saveMutation.mutateAsync();
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ??
-              intl.formatMessage({ id: 'message.assign.failure' }),
-            );
+          if (!assignMessage(result)) {
             return false;
           }
-
-          messageApi.success(
-            intl.formatMessage({ id: 'message.assign.success' }),
-          );
           queryClient.invalidateQueries({ queryKey: ['roles'] });
           onSuccess?.();
           return true;
@@ -229,7 +221,11 @@ const AssignPermissionsForm: FC<AssignPermissionsFormProps> = ({
           maskClosable: false,
         }}
       >
-        <Space orientation="vertical" size={token.marginSM} style={{ width: '100%' }}>
+        <Space
+          orientation="vertical"
+          size={token.marginSM}
+          style={{ width: '100%' }}
+        >
           <Space>
             <Button
               onClick={() =>

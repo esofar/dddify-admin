@@ -15,12 +15,11 @@ import {
   TableDropdown,
 } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormattedMessage, useAccess, useIntl } from '@umijs/max';
+import { FormattedMessage, useAccess } from '@umijs/max';
 import {
   Avatar,
   Button,
   Divider,
-  message,
   Modal,
   Space,
   Tag,
@@ -30,6 +29,7 @@ import {
 import type { FC } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import TagPopover from '@/components/TagPopover';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import { getAllDepartments } from '@/services/v1/department';
 import { getAllRoles } from '@/services/v1/role';
 import {
@@ -55,11 +55,16 @@ const { Text } = Typography;
 type UserAction = (params: { id: string }) => Promise<API.ApiResult>;
 
 const UserPage: FC = () => {
-  const intl = useIntl();
   const access = useAccess();
   const queryClient = useQueryClient();
   const actionRef = useRef<ActionType | null>(null);
-  const [messageApi, contextHolder] = message.useMessage();
+  const {
+    resetMessage,
+    contextHolder,
+    deleteMessage,
+    enableMessage,
+    disableMessage,
+  } = useActionMessage();
   const [modalApi, modalContextHolder] = Modal.useModal();
   const [assigningUser, setAssigningUser] = useState<API.UserListDto>();
 
@@ -94,28 +99,6 @@ const UserPage: FC = () => {
     queryClient.invalidateQueries({ queryKey: ['users'] });
   }, [queryClient]);
 
-  const runUserAction = useCallback(
-    async (
-      record: API.UserListDto,
-      action: UserAction,
-      successMessageId: string,
-      failureMessageId: string,
-    ) => {
-      const { success, errorMessage } = await action({ id: record.id });
-
-      if (!success) {
-        messageApi.error(
-          errorMessage ?? intl.formatMessage({ id: failureMessageId }),
-        );
-        return;
-      }
-
-      messageApi.success(intl.formatMessage({ id: successMessageId }));
-      reloadTable();
-    },
-    [intl, messageApi, reloadTable],
-  );
-
   const handleResetPassword = useCallback(
     (record: API.UserListDto) => {
       modalApi.confirm({
@@ -133,24 +116,15 @@ const UserPage: FC = () => {
         },
         maskClosable: false,
         onOk: async () => {
-          const { success, errorMessage } = await resetUserPassword({
-            id: record.id,
-          });
+          const result = await resetUserPassword({ id: record.id });
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ?? intl.formatMessage({ id: 'message.reset.failure' }),
-            );
-            throw new Error(errorMessage ?? 'Reset password failed.');
+          if (!resetMessage(result)) {
+            throw new Error(result.errorMessage ?? 'Reset password failed.');
           }
-
-          messageApi.success(
-            intl.formatMessage({ id: 'message.reset.success' }),
-          );
         },
       });
     },
-    [intl, messageApi, modalApi],
+    [modalApi, resetMessage],
   );
 
   const handleConfirmUserAction = useCallback(
@@ -159,8 +133,7 @@ const UserPage: FC = () => {
       action: UserAction,
       titleId: string,
       descriptionId: string,
-      successMessageId: string,
-      failureMessageId: string,
+      notify: (result: API.ApiResult) => boolean,
       danger?: boolean,
     ) => {
       modalApi.confirm({
@@ -169,16 +142,15 @@ const UserPage: FC = () => {
         okButtonProps: {
           danger,
         },
-        onOk: () =>
-          runUserAction(
-            record,
-            action,
-            successMessageId,
-            failureMessageId,
-          ),
+        onOk: async () => {
+          const result = await action({ id: record.id });
+          if (notify(result)) {
+            reloadTable();
+          }
+        },
       });
     },
-    [modalApi, runUserAction],
+    [modalApi, reloadTable],
   );
 
   const columns = useMemo<ProColumns<API.UserListDto>[]>(
@@ -206,7 +178,7 @@ const UserPage: FC = () => {
             )}
             <Text>{record.name}</Text>
 
-             {record.isBuiltIn && (
+            {record.isBuiltIn && (
               <Tag color="purple" variant="filled">
                 <FormattedMessage id="user.tag.builtIn" />
               </Tag>
@@ -332,45 +304,43 @@ const UserPage: FC = () => {
 
               {record.status === USER_STATUS.Enabled
                 ? access.has(USER_PERMISSIONS.disable) && (
-                  <Button
-                    type="link"
-                    size="small"
-                    danger
-                    icon={<CloseCircleOutlined />}
-                    onClick={() =>
-                      handleConfirmUserAction(
-                        record,
-                        disableUser,
-                        'user.confirm.disable.title',
-                        'user.confirm.disable.description',
-                        'message.disable.success',
-                        'message.disable.failure',
-                        true,
-                      )
-                    }
-                  >
-                    <FormattedMessage id="common.button.disable" />
-                  </Button>
-                )
+                    <Button
+                      type="link"
+                      size="small"
+                      danger
+                      icon={<CloseCircleOutlined />}
+                      onClick={() =>
+                        handleConfirmUserAction(
+                          record,
+                          disableUser,
+                          'user.confirm.disable.title',
+                          'user.confirm.disable.description',
+                          disableMessage,
+                          true,
+                        )
+                      }
+                    >
+                      <FormattedMessage id="common.button.disable" />
+                    </Button>
+                  )
                 : access.has(USER_PERMISSIONS.enable) && (
-                  <Button
-                    type="link"
-                    size="small"
-                    icon={<CheckCircleOutlined />}
-                    onClick={() =>
-                      handleConfirmUserAction(
-                        record,
-                        enableUser,
-                        'user.confirm.enable.title',
-                        'user.confirm.enable.description',
-                        'message.enable.success',
-                        'message.enable.failure',
-                      )
-                    }
-                  >
-                    <FormattedMessage id="common.button.enable" />
-                  </Button>
-                )}
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={<CheckCircleOutlined />}
+                      onClick={() =>
+                        handleConfirmUserAction(
+                          record,
+                          enableUser,
+                          'user.confirm.enable.title',
+                          'user.confirm.enable.description',
+                          enableMessage,
+                        )
+                      }
+                    >
+                      <FormattedMessage id="common.button.enable" />
+                    </Button>
+                  )}
 
               {access.has(USER_PERMISSIONS.delete) && (
                 <Tooltip
@@ -392,8 +362,7 @@ const UserPage: FC = () => {
                         deleteUser,
                         'user.confirm.delete.title',
                         'user.confirm.delete.description',
-                        'message.delete.success',
-                        'message.delete.failure',
+                        deleteMessage,
                         true,
                       )
                     }
@@ -408,29 +377,29 @@ const UserPage: FC = () => {
                   menus={[
                     ...(canAssignRoles
                       ? [
-                        {
-                          key: 'assignRoles',
-                          name: (
-                            <Space size={4}>
-                              <SafetyCertificateOutlined />
-                              <FormattedMessage id="user.action.assignRoles" />
-                            </Space>
-                          ),
-                        },
-                      ]
+                          {
+                            key: 'assignRoles',
+                            name: (
+                              <Space size={4}>
+                                <SafetyCertificateOutlined />
+                                <FormattedMessage id="user.action.assignRoles" />
+                              </Space>
+                            ),
+                          },
+                        ]
                       : []),
                     ...(canResetPassword
                       ? [
-                        {
-                          key: 'resetPassword',
-                          name: (
-                            <Space size={4}>
-                              <UndoOutlined />
-                              <FormattedMessage id="user.action.resetPassword" />
-                            </Space>
-                          ),
-                        },
-                      ]
+                          {
+                            key: 'resetPassword',
+                            name: (
+                              <Space size={4}>
+                                <UndoOutlined />
+                                <FormattedMessage id="user.action.resetPassword" />
+                              </Space>
+                            ),
+                          },
+                        ]
                       : []),
                   ]}
                   onSelect={(key) => {
@@ -457,7 +426,9 @@ const UserPage: FC = () => {
       handleResetPassword,
       reloadTable,
       roleValueEnum,
-      runUserAction,
+      deleteMessage,
+      enableMessage,
+      disableMessage,
     ],
   );
 

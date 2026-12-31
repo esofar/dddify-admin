@@ -8,10 +8,11 @@ import {
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { FormattedMessage, useAccess, useIntl } from '@umijs/max';
-import { Button, Divider, message, Modal, Space, Tag } from 'antd';
+import { FormattedMessage, useAccess } from '@umijs/max';
+import { Button, Divider, Modal, Space, Tag } from 'antd';
 import type { FC, Key } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import { deletePermission, searchPermissions } from '@/services/v1/permission';
 import PermissionForm from './components/PermissionForm';
 import type { PermissionTreeNode } from './data';
@@ -22,11 +23,10 @@ import {
 } from './data';
 
 const PermissionPage: FC = () => {
-  const intl = useIntl();
   const access = useAccess();
   const queryClient = useQueryClient();
   const actionRef = useRef<ActionType | null>(null);
-  const [messageApi, contextHolder] = message.useMessage();
+  const { contextHolder, deleteMessage } = useActionMessage();
   const [modalApi, modalContextHolder] = Modal.useModal();
   const [expandedRowKeys, setExpandedRowKeys] = useState<Key[]>([]);
   const [allRowKeys, setAllRowKeys] = useState<Key[]>([]);
@@ -40,28 +40,25 @@ const PermissionPage: FC = () => {
     (permission: API.PermissionDto) => {
       modalApi.confirm({
         title: <FormattedMessage id="permission.confirm.delete.title" />,
-        content: <FormattedMessage id="permission.confirm.delete.description" />,
+        content: (
+          <FormattedMessage id="permission.confirm.delete.description" />
+        ),
         okButtonProps: {
           danger: true,
         },
         onOk: async () => {
-          const { success, errorMessage } = await deletePermission({
+          const result = await deletePermission({
             id: permission.id,
           });
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ?? intl.formatMessage({ id: 'message.delete.failure' }),
-            );
+          if (!deleteMessage(result)) {
             return;
           }
-
-          messageApi.success(intl.formatMessage({ id: 'message.delete.success' }));
           reloadTable();
         },
       });
     },
-    [intl, messageApi, modalApi, reloadTable],
+    [deleteMessage, modalApi, reloadTable],
   );
 
   const columns = useMemo<ProColumns<PermissionTreeNode>[]>(

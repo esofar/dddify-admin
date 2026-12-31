@@ -9,19 +9,22 @@ import {
   ProFormTreeSelect,
 } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormattedMessage, useIntl } from '@umijs/max';
-import { Form, message, theme } from 'antd';
-import type { FC, ReactElement, ReactNode } from 'react';
+import { FormattedMessage } from '@umijs/max';
+import { Form, theme } from 'antd';
+import type { FC, ReactElement } from 'react';
 import { useCallback, useRef, useState } from 'react';
-import ProFormUserSelect, { type UserOption } from '@/components/business/ProFormUserSelect';
 import FroFormTiptap from '@/components/business/FroFormTiptap';
-import { getAllDepartments } from '@/services/v1/department';
-import { getAllRoles } from '@/services/v1/role';
+import ProFormUserSelect, {
+  type UserOption,
+} from '@/components/business/ProFormUserSelect';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import {
   createAnnouncement,
   getAnnouncement,
   updateAnnouncement,
 } from '@/services/v1/announcement';
+import { getAllDepartments } from '@/services/v1/department';
+import { getAllRoles } from '@/services/v1/role';
 import { requiredRule } from '@/utils/rules';
 import type { DepartmentSelectNode } from '../../department/data';
 import { toDepartmentSelectNodes } from '../../department/data';
@@ -61,8 +64,13 @@ const toAudienceTargetFormValue = (
     return audience.targetIds ?? [];
   }
 
-  const labels = new Map((audience.targets ?? []).map(({ id, name }) => [id, name]));
-  return (audience.targetIds ?? []).map((id) => ({ value: id, label: labels.get(id) }));
+  const labels = new Map(
+    (audience.targets ?? []).map(({ id, name }) => [id, name]),
+  );
+  return (audience.targetIds ?? []).map((id) => ({
+    value: id,
+    label: labels.get(id),
+  }));
 };
 
 const AnnouncementForm: FC<AnnouncementFormProps> = ({
@@ -70,16 +78,17 @@ const AnnouncementForm: FC<AnnouncementFormProps> = ({
   announcement,
   onSuccess,
 }) => {
-  const intl = useIntl();
   const queryClient = useQueryClient();
   const { token } = theme.useToken();
   const formRef = useRef<ProFormInstance<AnnouncementFormValues> | undefined>(
     undefined,
   );
   const [open, setOpen] = useState(false);
-  const [messageApi, contextHolder] = message.useMessage();
+  const { contextHolder, messageApi, createMessage, updateMessage } =
+    useActionMessage();
 
   const isEditing = Boolean(announcement?.id);
+  const notify = isEditing ? updateMessage : createMessage;
 
   const { data: departments = [] } = useQuery<DepartmentSelectNode[]>({
     queryKey: ['announcements', 'departments', 'select'],
@@ -201,28 +210,11 @@ const AnnouncementForm: FC<AnnouncementFormProps> = ({
           }
         }}
         onFinish={async (values) => {
-          const { success, errorMessage } =
-            await saveMutation.mutateAsync(values);
+          const result = await saveMutation.mutateAsync(values);
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ??
-                intl.formatMessage({
-                  id: isEditing
-                    ? 'message.update.failure'
-                    : 'message.create.failure',
-                }),
-            );
+          if (!notify(result)) {
             return false;
           }
-
-          messageApi.success(
-            intl.formatMessage({
-              id: isEditing
-                ? 'message.update.success'
-                : 'message.create.success',
-            }),
-          );
           queryClient.invalidateQueries({ queryKey: ['announcements'] });
           onSuccess?.();
           return true;

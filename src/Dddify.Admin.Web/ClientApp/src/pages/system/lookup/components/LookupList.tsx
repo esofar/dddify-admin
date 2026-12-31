@@ -1,10 +1,11 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { ProList } from '@ant-design/pro-components';
-import { FormattedMessage, useAccess, useIntl } from '@umijs/max';
-import { Button, message, Modal, Space, Tag, theme, Typography } from 'antd';
+import { FormattedMessage, useAccess } from '@umijs/max';
+import { Button, Modal, Space, Tag, Typography, theme } from 'antd';
 import type { FC, RefObject } from 'react';
 import { useCallback, useMemo } from 'react';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import { deleteLookup, searchLookups } from '@/services/v1/lookup';
 import { LOOKUP_PERMISSIONS } from '../data';
 import LookupForm from './LookupForm';
@@ -26,10 +27,9 @@ const LookupList: FC<LookupListProps> = ({
   onSelect,
   onSuccess,
 }) => {
-  const intl = useIntl();
   const access = useAccess();
   const { token } = theme.useToken();
-  const [messageApi, contextHolder] = message.useMessage();
+  const { contextHolder, deleteMessage } = useActionMessage();
   const [modalApi, modalContextHolder] = Modal.useModal();
 
   const handleDelete = useCallback(
@@ -41,21 +41,16 @@ const LookupList: FC<LookupListProps> = ({
           danger: true,
         },
         onOk: async () => {
-          const { success, errorMessage } = await deleteLookup({ id: lookup.id });
+          const result = await deleteLookup({ id: lookup.id });
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ?? intl.formatMessage({ id: 'message.delete.failure' }),
-            );
+          if (!deleteMessage(result)) {
             return;
           }
-
-          messageApi.success(intl.formatMessage({ id: 'message.delete.success' }));
           onSuccess?.();
         },
       });
     },
-    [intl, messageApi, modalApi, onSuccess],
+    [deleteMessage, modalApi, onSuccess],
   );
 
   const columns = useMemo<ProColumns<API.LookupDto>[]>(
@@ -75,7 +70,9 @@ const LookupList: FC<LookupListProps> = ({
         title: <FormattedMessage id="lookup.label.code" />,
         listSlot: 'subTitle',
         render: (_: unknown, record: API.LookupDto) => (
-          <Tag color="secondary" variant="filled">{record.code}</Tag>
+          <Tag color="secondary" variant="filled">
+            {record.code}
+          </Tag>
         ),
       },
       {
@@ -96,32 +93,33 @@ const LookupList: FC<LookupListProps> = ({
         dataIndex: 'actions',
         valueType: 'option',
         listSlot: 'actions',
-        render: (_: unknown, record: API.LookupDto) => [
-          access.has(LOOKUP_PERMISSIONS.update) && (
-            <LookupForm
-              key="update"
-              trigger={
-                <Button type="link" size="small" icon={<EditOutlined />}>
-                  <FormattedMessage id="common.button.update" />
-                </Button>
-              }
-              lookup={record}
-              onSuccess={onSuccess}
-            />
-          ),
-          access.has(LOOKUP_PERMISSIONS.delete) && (
-            <Button
-              key="delete"
-              type="link"
-              size="small"
-              danger
-              icon={<DeleteOutlined />}
-              onClick={() => handleDelete(record)}
-            >
-              <FormattedMessage id="common.button.delete" />
-            </Button>
-          ),
-        ].filter(Boolean),
+        render: (_: unknown, record: API.LookupDto) =>
+          [
+            access.has(LOOKUP_PERMISSIONS.update) && (
+              <LookupForm
+                key="update"
+                trigger={
+                  <Button type="link" size="small" icon={<EditOutlined />}>
+                    <FormattedMessage id="common.button.update" />
+                  </Button>
+                }
+                lookup={record}
+                onSuccess={onSuccess}
+              />
+            ),
+            access.has(LOOKUP_PERMISSIONS.delete) && (
+              <Button
+                key="delete"
+                type="link"
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => handleDelete(record)}
+              >
+                <FormattedMessage id="common.button.delete" />
+              </Button>
+            ),
+          ].filter(Boolean),
       },
     ],
     [access, handleDelete, onSuccess],
@@ -144,7 +142,9 @@ const LookupList: FC<LookupListProps> = ({
           style: {
             cursor: 'pointer',
             backgroundColor:
-              record.id === selectedRowKey ? token.colorFillTertiary : undefined,
+              record.id === selectedRowKey
+                ? token.colorFillTertiary
+                : undefined,
           },
         })}
         request={async (params) => {

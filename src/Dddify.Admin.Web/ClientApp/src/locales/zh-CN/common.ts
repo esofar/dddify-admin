@@ -15,6 +15,10 @@ export default {
   'message.assign.failure': '分配失败',
   'message.order.success': '排序成功',
   'message.order.failure': '排序失败',
+  'message.publish.success': '发布成功',
+  'message.publish.failure': '发布失败',
+  'message.withdraw.success': '撤回成功',
+  'message.withdraw.failure': '撤回失败',
 
   'common.button.create': '新增',
   'common.button.update': '修改',

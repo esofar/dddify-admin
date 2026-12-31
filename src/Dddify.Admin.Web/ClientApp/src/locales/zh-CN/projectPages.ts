@@ -59,7 +59,7 @@ export default {
   'user.label.option': '操作',
   'user.action.create': '新增用户',
   'user.action.update': '修改用户',
-  'user.form.profile': '用户信息',
+  'user.form.basicInfo': '基本信息',
   'user.form.passwordSetup': '密码设置',
   'user.action.assignRoles': '分配角色',
   'user.action.resetPassword': '重置密码',
@@ -201,8 +201,4 @@ export default {
   'announcement.confirm.delete.title': '确认删除该公告？',
   'announcement.confirm.delete.description':
     '删除后该公告将被移除。已发布公告需要先撤回后才能删除。',
-  'announcement.message.publish.success': '发布成功',
-  'announcement.message.publish.failure': '发布失败',
-  'announcement.message.withdraw.success': '撤回成功',
-  'announcement.message.withdraw.failure': '撤回失败',
 };

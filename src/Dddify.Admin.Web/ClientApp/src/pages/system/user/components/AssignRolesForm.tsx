@@ -2,9 +2,10 @@ import { ModalForm } from '@ant-design/pro-components';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from '@umijs/max';
 import type { TransferProps } from 'antd';
-import { message, Space, Transfer, Typography } from 'antd';
+import { Space, Transfer, Typography } from 'antd';
 import type { FC, Key, ReactElement } from 'react';
 import { useCallback, useState } from 'react';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import { getAllRoles } from '@/services/v1/role';
 import { assignUserRoles, getUserRoles } from '@/services/v1/user';
 
@@ -27,7 +28,7 @@ const AssignRolesForm: FC<AssignRolesFormProps> = ({
 }) => {
   const intl = useIntl();
   const queryClient = useQueryClient();
-  const [messageApi, contextHolder] = message.useMessage();
+  const { messageApi, contextHolder, assignMessage } = useActionMessage();
   const [innerOpen, setInnerOpen] = useState(false);
   const [roles, setRoles] = useState<API.RoleListDto[]>([]);
   const [targetKeys, setTargetKeys] = useState<Key[]>([]);
@@ -108,20 +109,12 @@ const AssignRolesForm: FC<AssignRolesFormProps> = ({
             .filter((role) => targetKeys.includes(role.id))
             .map((role) => role.id);
 
-          const { success, errorMessage } =
-            await saveMutation.mutateAsync(roleIds);
+          const result = await saveMutation.mutateAsync(roleIds);
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ??
-              intl.formatMessage({ id: 'message.assign.failure' }),
-            );
+          if (!assignMessage(result)) {
             return false;
           }
 
-          messageApi.success(
-            intl.formatMessage({ id: 'message.assign.success' }),
-          );
           queryClient.invalidateQueries({ queryKey: ['users'] });
           onSuccess?.();
           return true;
@@ -137,18 +130,12 @@ const AssignRolesForm: FC<AssignRolesFormProps> = ({
         <Space orientation="vertical" size="small" style={{ width: '100%' }}>
           <Transfer<API.RoleListDto>
             style={{
-              marginTop: 5
+              marginTop: 5,
             }}
             dataSource={roles}
             titles={[
-              <FormattedMessage
-                key="source"
-                id="user.assignRoles.source"
-              />,
-              <FormattedMessage
-                key="target"
-                id="user.assignRoles.assigned"
-              />,
+              <FormattedMessage key="source" id="user.assignRoles.source" />,
+              <FormattedMessage key="target" id="user.assignRoles.assigned" />,
             ]}
             targetKeys={targetKeys}
             selectedKeys={selectedKeys}

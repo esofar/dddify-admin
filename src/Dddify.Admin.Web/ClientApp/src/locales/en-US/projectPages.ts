@@ -65,7 +65,7 @@ export default {
   'user.label.option': 'Actions',
   'user.action.create': 'Create User',
   'user.action.update': 'Update User',
-  'user.form.profile': 'User information',
+  'user.form.basicInfo': 'Basic information',
   'user.form.passwordSetup': 'Password setup',
   'user.action.assignRoles': 'Assign Roles',
   'user.action.resetPassword': 'Reset Password',
@@ -227,8 +227,4 @@ export default {
   'announcement.confirm.delete.title': 'Delete this announcement?',
   'announcement.confirm.delete.description':
     'After deletion, this announcement will be removed. Published announcements must be withdrawn before deletion.',
-  'announcement.message.publish.success': 'Published successfully',
-  'announcement.message.publish.failure': 'Failed to publish',
-  'announcement.message.withdraw.success': 'Withdrawn successfully',
-  'announcement.message.withdraw.failure': 'Failed to withdraw',
 };

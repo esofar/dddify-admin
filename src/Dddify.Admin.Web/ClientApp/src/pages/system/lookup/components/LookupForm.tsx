@@ -5,15 +5,16 @@ import {
   ProFormTextArea,
 } from '@ant-design/pro-components';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { FormattedMessage, useIntl } from '@umijs/max';
-import { message, theme } from 'antd';
+import { FormattedMessage } from '@umijs/max';
+import { theme } from 'antd';
 import type { FC, ReactElement } from 'react';
 import { useCallback, useRef, useState } from 'react';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import { createLookup, updateLookup } from '@/services/v1/lookup';
 import {
+  lowerCaseCodeRule,
   noSpecialNoSpaceRule,
   requiredRule,
-  lowerCaseCodeRule,
 } from '@/utils/rules';
 
 type LookupFormValues = {
@@ -29,16 +30,16 @@ type LookupFormProps = {
 };
 
 const LookupForm: FC<LookupFormProps> = ({ trigger, lookup, onSuccess }) => {
-  const intl = useIntl();
   const queryClient = useQueryClient();
   const { token } = theme.useToken();
   const formRef = useRef<ProFormInstance<LookupFormValues> | undefined>(
     undefined,
   );
   const [open, setOpen] = useState(false);
-  const [messageApi, contextHolder] = message.useMessage();
+  const { contextHolder, createMessage, updateMessage } = useActionMessage();
 
   const isEditing = Boolean(lookup?.id);
+  const notify = isEditing ? updateMessage : createMessage;
 
   const saveMutation = useMutation({
     mutationFn: async (values: LookupFormValues) => {
@@ -90,9 +91,7 @@ const LookupForm: FC<LookupFormProps> = ({ trigger, lookup, onSuccess }) => {
       <DrawerForm<LookupFormValues>
         title={
           <FormattedMessage
-            id={
-              isEditing ? 'lookup.action.update' : 'lookup.action.create'
-            }
+            id={isEditing ? 'lookup.action.update' : 'lookup.action.create'}
           />
         }
         trigger={trigger}
@@ -106,28 +105,11 @@ const LookupForm: FC<LookupFormProps> = ({ trigger, lookup, onSuccess }) => {
         open={open}
         onOpenChange={handleOpenChange}
         onFinish={async (values) => {
-          const { success, errorMessage } =
-            await saveMutation.mutateAsync(values);
+          const result = await saveMutation.mutateAsync(values);
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ??
-                intl.formatMessage({
-                  id: isEditing
-                    ? 'message.update.failure'
-                    : 'message.create.failure',
-                }),
-            );
+          if (!notify(result)) {
             return false;
           }
-
-          messageApi.success(
-            intl.formatMessage({
-              id: isEditing
-                ? 'message.update.success'
-                : 'message.create.success',
-            }),
-          );
           queryClient.invalidateQueries({ queryKey: ['lookups'] });
           onSuccess?.();
           return true;

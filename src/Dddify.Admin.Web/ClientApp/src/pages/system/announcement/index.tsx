@@ -8,11 +8,12 @@ import {
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { FormattedMessage, history, useAccess, useIntl, useLocation } from '@umijs/max';
-import { Button, Divider, message, Modal, Space, Tooltip, Typography } from 'antd';
+import { FormattedMessage, history, useAccess, useLocation } from '@umijs/max';
+import { Button, Divider, Modal, Space, Tooltip, Typography } from 'antd';
 import dayjs from 'dayjs';
 import type { FC } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import {
   deleteAnnouncement,
   publishAnnouncement,
@@ -36,17 +37,19 @@ const formatDate = (value?: string | null) =>
   value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-';
 
 const AnnouncementPage: FC = () => {
-  const intl = useIntl();
   const access = useAccess();
   const location = useLocation();
   const queryClient = useQueryClient();
   const actionRef = useRef<ActionType | null>(null);
-  const [messageApi, contextHolder] = message.useMessage();
+  const { contextHolder, publishMessage, withdrawMessage, deleteMessage } =
+    useActionMessage();
   const [modalApi, modalContextHolder] = Modal.useModal();
   const [detailId, setDetailId] = useState<string>();
 
   useEffect(() => {
-    const announcementId = new URLSearchParams(location.search).get('announcementId');
+    const announcementId = new URLSearchParams(location.search).get(
+      'announcementId',
+    );
 
     if (announcementId) {
       setDetailId(announcementId);
@@ -73,36 +76,13 @@ const AnnouncementPage: FC = () => {
     queryClient.invalidateQueries({ queryKey: ['announcements'] });
   }, [queryClient]);
 
-  const runAction = useCallback(
-    async (
-      record: API.AnnouncementListDto,
-      action: AnnouncementAction,
-      successMessageId: string,
-      failureMessageId: string,
-    ) => {
-      const { success, errorMessage } = await action({ id: record.id });
-
-      if (!success) {
-        messageApi.error(
-          errorMessage ?? intl.formatMessage({ id: failureMessageId }),
-        );
-        return;
-      }
-
-      messageApi.success(intl.formatMessage({ id: successMessageId }));
-      reloadTable();
-    },
-    [intl, messageApi, reloadTable],
-  );
-
   const confirmAction = useCallback(
     (
       record: API.AnnouncementListDto,
       action: AnnouncementAction,
       titleId: string,
       descriptionId: string,
-      successMessageId: string,
-      failureMessageId: string,
+      notify: (result: API.ApiResult) => boolean,
       danger?: boolean,
     ) => {
       modalApi.confirm({
@@ -111,11 +91,15 @@ const AnnouncementPage: FC = () => {
         okButtonProps: {
           danger,
         },
-        onOk: () =>
-          runAction(record, action, successMessageId, failureMessageId),
+        onOk: async () => {
+          const result = await action({ id: record.id });
+          if (notify(result)) {
+            reloadTable();
+          }
+        },
       });
     },
-    [modalApi, runAction],
+    [modalApi, reloadTable],
   );
 
   const columns = useMemo<ProColumns<API.AnnouncementListDto>[]>(
@@ -233,8 +217,7 @@ const AnnouncementPage: FC = () => {
                       publishAnnouncement,
                       'announcement.confirm.publish.title',
                       'announcement.confirm.publish.description',
-                      'announcement.message.publish.success',
-                      'announcement.message.publish.failure',
+                      publishMessage,
                     )
                   }
                 >
@@ -253,8 +236,7 @@ const AnnouncementPage: FC = () => {
                       withdrawAnnouncement,
                       'announcement.confirm.withdraw.title',
                       'announcement.confirm.withdraw.description',
-                      'announcement.message.withdraw.success',
-                      'announcement.message.withdraw.failure',
+                      withdrawMessage,
                     )
                   }
                 >
@@ -274,8 +256,7 @@ const AnnouncementPage: FC = () => {
                       deleteAnnouncement,
                       'announcement.confirm.delete.title',
                       'announcement.confirm.delete.description',
-                      'message.delete.success',
-                      'message.delete.failure',
+                      deleteMessage,
                       true,
                     )
                   }
@@ -288,7 +269,14 @@ const AnnouncementPage: FC = () => {
         },
       },
     ],
-    [access, confirmAction, reloadTable],
+    [
+      access,
+      confirmAction,
+      reloadTable,
+      publishMessage,
+      withdrawMessage,
+      deleteMessage,
+    ],
   );
 
   return (
@@ -303,10 +291,11 @@ const AnnouncementPage: FC = () => {
         search={{ labelWidth: 120 }}
         pagination={{ showSizeChanger: true }}
         request={async (params) => {
-          const { current, pageSize, ...rest } = params as API.SearchAnnouncementsParams & {
-            current?: number;
-            pageSize?: number;
-          };
+          const { current, pageSize, ...rest } =
+            params as API.SearchAnnouncementsParams & {
+              current?: number;
+              pageSize?: number;
+            };
           const { success, data } = await searchAnnouncements({
             ...rest,
             Current: current,

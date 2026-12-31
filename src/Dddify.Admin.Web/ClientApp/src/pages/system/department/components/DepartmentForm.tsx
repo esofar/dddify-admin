@@ -9,10 +9,13 @@ import {
 } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from '@umijs/max';
-import { message, theme } from 'antd';
+import { theme } from 'antd';
 import type { FC, ReactElement } from 'react';
 import { useCallback, useRef, useState } from 'react';
-import ProFormUserSelect, { type UserOption } from '@/components/business/ProFormUserSelect';
+import ProFormUserSelect, {
+  type UserOption,
+} from '@/components/business/ProFormUserSelect';
+import { useActionMessage } from '@/hooks/useActionMessage';
 import {
   createDepartment,
   getAllDepartments,
@@ -53,9 +56,11 @@ const DepartmentForm: FC<DepartmentFormProps> = ({
     undefined,
   );
   const [open, setOpen] = useState(false);
-  const [messageApi, contextHolder] = message.useMessage();
+  const { contextHolder, messageApi, createMessage, updateMessage } =
+    useActionMessage();
 
   const isEditing = Boolean(department?.id);
+  const notify = isEditing ? updateMessage : createMessage;
 
   const { data: departments = [] } = useQuery<DepartmentSelectNode[]>({
     queryKey: ['departments', 'all', 'select'],
@@ -75,7 +80,9 @@ const DepartmentForm: FC<DepartmentFormProps> = ({
     mutationFn: async (values: DepartmentFormValues) => {
       const leaderId = values.leaderId?.value;
       if (!leaderId) {
-        throw new Error(intl.formatMessage({ id: 'department.label.leaderId' }));
+        throw new Error(
+          intl.formatMessage({ id: 'department.label.leaderId' }),
+        );
       }
 
       if (isEditing && department?.id) {
@@ -177,28 +184,11 @@ const DepartmentForm: FC<DepartmentFormProps> = ({
         open={open}
         onOpenChange={handleOpenChange}
         onFinish={async (values) => {
-          const { success, errorMessage } =
-            await saveMutation.mutateAsync(values);
+          const result = await saveMutation.mutateAsync(values);
 
-          if (!success) {
-            messageApi.error(
-              errorMessage ??
-                intl.formatMessage({
-                  id: isEditing
-                    ? 'message.update.failure'
-                    : 'message.create.failure',
-                }),
-            );
+          if (!notify(result)) {
             return false;
           }
-
-          messageApi.success(
-            intl.formatMessage({
-              id: isEditing
-                ? 'message.update.success'
-                : 'message.create.success',
-            }),
-          );
           queryClient.invalidateQueries({ queryKey: ['departments'] });
           onSuccess?.();
           return true;
@@ -243,7 +233,9 @@ const DepartmentForm: FC<DepartmentFormProps> = ({
           <ProFormTreeSelect
             name="parentId"
             label={<FormattedMessage id="department.label.parentId" />}
-            tooltip={<FormattedMessage id="department.label.parentId.tooltip" />}
+            tooltip={
+              <FormattedMessage id="department.label.parentId.tooltip" />
+            }
             fieldProps={{
               treeData: departments,
               allowClear: true,
