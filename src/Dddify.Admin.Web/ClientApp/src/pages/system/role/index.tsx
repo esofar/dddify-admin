@@ -8,9 +8,10 @@ import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useAccess } from '@umijs/max';
-import { Button, Divider, Modal, Space, Tag, Tooltip, Typography } from 'antd';
+import { Button, Modal, Space, Tag, Typography } from 'antd';
 import type { FC } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import RowActions from '@/components/business/RowActions';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import { deleteRole, searchRoles } from '@/services/v1/role';
 import AssignPermissionsForm from './components/AssignPermissionsForm';
@@ -108,54 +109,52 @@ const RolePage: FC = () => {
         title: <FormattedMessage id="role.label.option" />,
         dataIndex: 'option',
         valueType: 'option',
+        hideInTable: !access.hasAny(
+          ROLE_PERMISSIONS.update,
+          ROLE_PERMISSIONS.delete,
+          ROLE_PERMISSIONS.assignPermissions,
+        ),
         fixed: 'right',
         width: 230,
         render: (_, record) => (
-          <Space size={0} separator={<Divider orientation="vertical" />}>
-            {access.has(ROLE_PERMISSIONS.update) && (
-              <RoleForm
-                trigger={
-                  <Button type="link" size="small" icon={<EditOutlined />}>
-                    <FormattedMessage id="common.button.update" />
-                  </Button>
-                }
-                role={record}
-                onSuccess={reloadTable}
-              />
-            )}
-
-            {access.has(ROLE_PERMISSIONS.delete) && (
-              <Tooltip
-                title={
-                  record.isPreset ? (
-                    <FormattedMessage id="role.tooltip.builtIn.delete" />
-                  ) : undefined
-                }
-              >
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  disabled={record.isPreset}
-                  icon={<DeleteOutlined />}
-                  onClick={() => handleDelete(record)}
-                >
-                  <FormattedMessage id="common.button.delete" />
-                </Button>
-              </Tooltip>
-            )}
-
-            {access.has(ROLE_PERMISSIONS.assignPermissions) && (
-              <Button
-                type="link"
-                size="small"
-                icon={<SettingOutlined />}
-                onClick={() => setAssigningRole(record)}
-              >
-                <FormattedMessage id="role.action.assignPermissions" />
-              </Button>
-            )}
-          </Space>
+          <RowActions
+            items={[
+              {
+                key: 'update',
+                permission: ROLE_PERMISSIONS.update,
+                render: (
+                  <RoleForm
+                    trigger={
+                      <Button type="link" size="small" icon={<EditOutlined />}>
+                        <FormattedMessage id="common.button.update" />
+                      </Button>
+                    }
+                    role={record}
+                    onSuccess={reloadTable}
+                  />
+                ),
+              },
+              {
+                key: 'delete',
+                permission: ROLE_PERMISSIONS.delete,
+                icon: <DeleteOutlined />,
+                label: <FormattedMessage id="common.button.delete" />,
+                onClick: () => handleDelete(record),
+                danger: true,
+                disabled: record.isPreset,
+                disabledReason: (
+                  <FormattedMessage id="role.tooltip.builtIn.delete" />
+                ),
+              },
+              {
+                key: 'assignPermissions',
+                permission: ROLE_PERMISSIONS.assignPermissions,
+                icon: <SettingOutlined />,
+                label: <FormattedMessage id="role.action.assignPermissions" />,
+                onClick: () => setAssigningRole(record),
+              },
+            ]}
+          />
         ),
       },
     ],

@@ -9,9 +9,10 @@ import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useAccess } from '@umijs/max';
-import { Button, Divider, Modal, Space, Tag } from 'antd';
+import { Button, Modal, Space, Tag } from 'antd';
 import type { FC, Key } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import RowActions from '@/components/business/RowActions';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import { deletePermission, searchPermissions } from '@/services/v1/permission';
 import PermissionForm from './components/PermissionForm';
@@ -106,34 +107,40 @@ const PermissionPage: FC = () => {
         title: <FormattedMessage id="permission.label.option" />,
         dataIndex: 'option',
         valueType: 'option',
+        hideInTable: !access.hasAny(
+          PERMISSION_PERMISSIONS.update,
+          PERMISSION_PERMISSIONS.delete,
+        ),
         fixed: 'right',
         width: 170,
         render: (_, record) => (
-          <Space size={0} separator={<Divider orientation="vertical" />}>
-            {access.has(PERMISSION_PERMISSIONS.update) && (
-              <PermissionForm
-                trigger={
-                  <Button type="link" size="small" icon={<EditOutlined />}>
-                    <FormattedMessage id="common.button.update" />
-                  </Button>
-                }
-                permission={record}
-                onSuccess={reloadTable}
-              />
-            )}
-
-            {access.has(PERMISSION_PERMISSIONS.delete) && (
-              <Button
-                type="link"
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                onClick={() => handleDelete(record)}
-              >
-                <FormattedMessage id="common.button.delete" />
-              </Button>
-            )}
-          </Space>
+          <RowActions
+            items={[
+              {
+                key: 'update',
+                permission: PERMISSION_PERMISSIONS.update,
+                render: (
+                  <PermissionForm
+                    trigger={
+                      <Button type="link" size="small" icon={<EditOutlined />}>
+                        <FormattedMessage id="common.button.update" />
+                      </Button>
+                    }
+                    permission={record}
+                    onSuccess={reloadTable}
+                  />
+                ),
+              },
+              {
+                key: 'delete',
+                permission: PERMISSION_PERMISSIONS.delete,
+                icon: <DeleteOutlined />,
+                label: <FormattedMessage id="common.button.delete" />,
+                onClick: () => handleDelete(record),
+                danger: true,
+              },
+            ]}
+          />
         ),
       },
     ],

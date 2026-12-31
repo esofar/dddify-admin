@@ -9,25 +9,13 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import {
-  PageContainer,
-  ProTable,
-  TableDropdown,
-} from '@ant-design/pro-components';
+import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormattedMessage, useAccess } from '@umijs/max';
-import {
-  Avatar,
-  Button,
-  Divider,
-  Modal,
-  Space,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { FormattedMessage, useAccess, useIntl } from '@umijs/max';
+import { Avatar, Button, Modal, Space, Tag, Typography } from 'antd';
 import type { FC } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import RowActions from '@/components/business/RowActions';
 import TagPopover from '@/components/TagPopover';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import { getAllDepartments } from '@/services/v1/department';
@@ -44,6 +32,7 @@ import UserForm from './components/UserForm';
 import {
   toDepartmentTreeNodes,
   toRoleValueEnum,
+  USER_ACTION_PERMISSIONS,
   USER_PERMISSIONS,
   USER_STATUS,
   userGenderValueEnum,
@@ -56,6 +45,7 @@ type UserAction = (params: { id: string }) => Promise<API.ApiResult>;
 
 const UserPage: FC = () => {
   const access = useAccess();
+  const { locale } = useIntl();
   const queryClient = useQueryClient();
   const actionRef = useRef<ActionType | null>(null);
   const {
@@ -177,12 +167,6 @@ const UserPage: FC = () => {
               <Avatar icon={<UserOutlined />} size="small" />
             )}
             <Text>{record.name}</Text>
-
-            {record.isBuiltIn && (
-              <Tag color="purple" variant="filled">
-                <FormattedMessage id="user.tag.builtIn" />
-              </Tag>
-            )}
           </Space>
         ),
       },
@@ -282,145 +266,103 @@ const UserPage: FC = () => {
         dataIndex: 'option',
         valueType: 'option',
         fixed: 'right',
-        width: 300,
-        render: (_, record) => {
-          const canAssignRoles = access.has(USER_PERMISSIONS.assignRoles);
-          const canResetPassword = access.has(USER_PERMISSIONS.resetPassword);
-
-          return (
-            <Space size={0} separator={<Divider orientation="vertical" />}>
-              {access.has(USER_PERMISSIONS.update) && (
-                <UserForm
-                  trigger={
-                    <Button type="link" size="small" icon={<EditOutlined />}>
-                      <FormattedMessage id="common.button.update" />
-                    </Button>
-                  }
-                  user={record}
-                  departments={departments}
-                  onSuccess={reloadTable}
-                />
-              )}
-
-              {record.status === USER_STATUS.Enabled
-                ? access.has(USER_PERMISSIONS.disable) && (
-                    <Button
-                      type="link"
-                      size="small"
-                      danger
-                      icon={<CloseCircleOutlined />}
-                      onClick={() =>
-                        handleConfirmUserAction(
-                          record,
-                          disableUser,
-                          'user.confirm.disable.title',
-                          'user.confirm.disable.description',
-                          disableMessage,
-                          true,
-                        )
-                      }
-                    >
-                      <FormattedMessage id="common.button.disable" />
-                    </Button>
-                  )
-                : access.has(USER_PERMISSIONS.enable) && (
-                    <Button
-                      type="link"
-                      size="small"
-                      icon={<CheckCircleOutlined />}
-                      onClick={() =>
-                        handleConfirmUserAction(
-                          record,
-                          enableUser,
-                          'user.confirm.enable.title',
-                          'user.confirm.enable.description',
-                          enableMessage,
-                        )
-                      }
-                    >
-                      <FormattedMessage id="common.button.enable" />
-                    </Button>
-                  )}
-
-              {access.has(USER_PERMISSIONS.delete) && (
-                <Tooltip
-                  title={
-                    record.isBuiltIn ? (
-                      <FormattedMessage id="user.tooltip.builtIn.delete" />
-                    ) : undefined
-                  }
-                >
-                  <Button
-                    type="link"
-                    size="small"
-                    danger
-                    disabled={record.isBuiltIn}
-                    icon={<DeleteOutlined />}
-                    onClick={() =>
-                      handleConfirmUserAction(
-                        record,
-                        deleteUser,
-                        'user.confirm.delete.title',
-                        'user.confirm.delete.description',
-                        deleteMessage,
-                        true,
-                      )
+        width: 240,
+        hideInTable: !access.hasAny(...USER_ACTION_PERMISSIONS),
+        render: (_, record) => (
+          <RowActions
+            items={[
+              {
+                key: 'update',
+                permission: USER_PERMISSIONS.update,
+                render: (
+                  <UserForm
+                    trigger={
+                      <Button type="link" size="small" icon={<EditOutlined />}>
+                        <FormattedMessage id="common.button.update" />
+                      </Button>
                     }
-                  >
-                    <FormattedMessage id="common.button.delete" />
-                  </Button>
-                </Tooltip>
-              )}
-
-              {(canAssignRoles || canResetPassword) && (
-                <TableDropdown
-                  menus={[
-                    ...(canAssignRoles
-                      ? [
-                          {
-                            key: 'assignRoles',
-                            name: (
-                              <Space size={4}>
-                                <SafetyCertificateOutlined />
-                                <FormattedMessage id="user.action.assignRoles" />
-                              </Space>
-                            ),
-                          },
-                        ]
-                      : []),
-                    ...(canResetPassword
-                      ? [
-                          {
-                            key: 'resetPassword',
-                            name: (
-                              <Space size={4}>
-                                <UndoOutlined />
-                                <FormattedMessage id="user.action.resetPassword" />
-                              </Space>
-                            ),
-                          },
-                        ]
-                      : []),
-                  ]}
-                  onSelect={(key) => {
-                    if (key === 'assignRoles' && canAssignRoles) {
-                      setAssigningUser(record);
-                      return;
-                    }
-
-                    if (key === 'resetPassword' && canResetPassword) {
-                      handleResetPassword(record);
-                    }
-                  }}
-                />
-              )}
-            </Space>
-          );
-        },
+                    user={record}
+                    departments={departments}
+                    onSuccess={reloadTable}
+                  />
+                ),
+              },
+              {
+                key: 'assignRoles',
+                permission: USER_PERMISSIONS.assignRoles,
+                icon: <SafetyCertificateOutlined />,
+                label: <FormattedMessage id="user.action.assignRoles" />,
+                onClick: () => setAssigningUser(record),
+              },
+              {
+                key: 'disable',
+                permission: USER_PERMISSIONS.disable,
+                dropdown: true,
+                visible: record.status === USER_STATUS.Enabled,
+                icon: <CloseCircleOutlined />,
+                label: <FormattedMessage id="user.action.disableAccount" />,
+                onClick: () =>
+                  handleConfirmUserAction(
+                    record,
+                    disableUser,
+                    'user.confirm.disable.title',
+                    'user.confirm.disable.description',
+                    disableMessage,
+                    true,
+                  ),
+              },
+              {
+                key: 'enable',
+                permission: USER_PERMISSIONS.enable,
+                dropdown: true,
+                visible: record.status !== USER_STATUS.Enabled,
+                icon: <CheckCircleOutlined />,
+                label: <FormattedMessage id="user.action.enableAccount" />,
+                onClick: () =>
+                  handleConfirmUserAction(
+                    record,
+                    enableUser,
+                    'user.confirm.enable.title',
+                    'user.confirm.enable.description',
+                    enableMessage,
+                  ),
+              },
+              {
+                key: 'resetPassword',
+                permission: USER_PERMISSIONS.resetPassword,
+                dropdown: true,
+                icon: <UndoOutlined />,
+                label: <FormattedMessage id="user.action.resetPassword" />,
+                onClick: () => handleResetPassword(record),
+              },
+              {
+                key: 'delete',
+                permission: USER_PERMISSIONS.delete,
+                dropdown: true,
+                divider: true,
+                danger: true,
+                disabled: record.isBuiltIn,
+                disabledReason: <FormattedMessage id="user.tooltip.builtIn.delete" />,
+                icon: <DeleteOutlined />,
+                label: <FormattedMessage id="common.button.delete" />,
+                onClick: () =>
+                  handleConfirmUserAction(
+                    record,
+                    deleteUser,
+                    'user.confirm.delete.title',
+                    'user.confirm.delete.description',
+                    deleteMessage,
+                    true,
+                  ),
+              },
+            ]}
+          />
+        ),
       },
     ],
     [
       access,
+      locale,
       departments,
       handleConfirmUserAction,
       handleResetPassword,

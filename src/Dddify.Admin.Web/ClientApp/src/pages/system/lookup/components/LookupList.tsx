@@ -5,6 +5,7 @@ import { FormattedMessage, useAccess } from '@umijs/max';
 import { Button, Modal, Space, Tag, Typography, theme } from 'antd';
 import type { FC, RefObject } from 'react';
 import { useCallback, useMemo } from 'react';
+import RowActions from '@/components/business/RowActions';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import { deleteLookup, searchLookups } from '@/services/v1/lookup';
 import { LOOKUP_PERMISSIONS } from '../data';
@@ -89,38 +90,49 @@ const LookupList: FC<LookupListProps> = ({
             <Text type="secondary">-</Text>
           ),
       },
-      {
-        dataIndex: 'actions',
-        valueType: 'option',
-        listSlot: 'actions',
-        render: (_: unknown, record: API.LookupDto) =>
-          [
-            access.has(LOOKUP_PERMISSIONS.update) && (
-              <LookupForm
-                key="update"
-                trigger={
-                  <Button type="link" size="small" icon={<EditOutlined />}>
-                    <FormattedMessage id="common.button.update" />
-                  </Button>
-                }
-                lookup={record}
-                onSuccess={onSuccess}
-              />
-            ),
-            access.has(LOOKUP_PERMISSIONS.delete) && (
-              <Button
-                key="delete"
-                type="link"
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                onClick={() => handleDelete(record)}
-              >
-                <FormattedMessage id="common.button.delete" />
-              </Button>
-            ),
-          ].filter(Boolean),
-      },
+      ...(access.hasAny(LOOKUP_PERMISSIONS.update, LOOKUP_PERMISSIONS.delete)
+        ? [
+            {
+              dataIndex: 'actions',
+              valueType: 'option' as const,
+              listSlot: 'actions' as const,
+              render: (_: unknown, record: API.LookupDto) => [
+                <RowActions
+                  key="actions"
+                  items={[
+                    {
+                      key: 'update',
+                      permission: LOOKUP_PERMISSIONS.update,
+                      render: (
+                        <LookupForm
+                          trigger={
+                            <Button
+                              type="link"
+                              size="small"
+                              icon={<EditOutlined />}
+                            >
+                              <FormattedMessage id="common.button.update" />
+                            </Button>
+                          }
+                          lookup={record}
+                          onSuccess={onSuccess}
+                        />
+                      ),
+                    },
+                    {
+                      key: 'delete',
+                      permission: LOOKUP_PERMISSIONS.delete,
+                      icon: <DeleteOutlined />,
+                      label: <FormattedMessage id="common.button.delete" />,
+                      onClick: () => handleDelete(record),
+                      danger: true,
+                    },
+                  ]}
+                />,
+              ],
+            },
+          ]
+        : []),
     ],
     [access, handleDelete, onSuccess],
   );

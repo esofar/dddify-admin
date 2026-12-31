@@ -9,9 +9,10 @@ import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useAccess } from '@umijs/max';
-import { Button, Divider, Modal, Space, Tag } from 'antd';
+import { Button, Modal, Space, Tag } from 'antd';
 import type { FC, Key } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import RowActions from '@/components/business/RowActions';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import { deleteDepartment, searchDepartments } from '@/services/v1/department';
 import { getLookupActiveItems } from '@/services/v1/lookup';
@@ -130,35 +131,41 @@ const DepartmentPage: FC = () => {
         title: <FormattedMessage id="department.label.option" />,
         dataIndex: 'option',
         valueType: 'option',
+        hideInTable: !access.hasAny(
+          DEPARTMENT_PERMISSIONS.update,
+          DEPARTMENT_PERMISSIONS.delete,
+        ),
         fixed: 'right',
         width: 170,
         render: (_, record) => (
-          <Space size={0} separator={<Divider orientation="vertical" />}>
-            {access.has(DEPARTMENT_PERMISSIONS.update) && (
-              <DepartmentForm
-                trigger={
-                  <Button type="link" size="small" icon={<EditOutlined />}>
-                    <FormattedMessage id="common.button.update" />
-                  </Button>
-                }
-                department={record}
-                typeValueEnum={departmentTypeValueEnum}
-                onSuccess={reloadTable}
-              />
-            )}
-
-            {access.has(DEPARTMENT_PERMISSIONS.delete) && (
-              <Button
-                type="link"
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                onClick={() => handleDelete(record)}
-              >
-                <FormattedMessage id="common.button.delete" />
-              </Button>
-            )}
-          </Space>
+          <RowActions
+            items={[
+              {
+                key: 'update',
+                permission: DEPARTMENT_PERMISSIONS.update,
+                render: (
+                  <DepartmentForm
+                    trigger={
+                      <Button type="link" size="small" icon={<EditOutlined />}>
+                        <FormattedMessage id="common.button.update" />
+                      </Button>
+                    }
+                    department={record}
+                    typeValueEnum={departmentTypeValueEnum}
+                    onSuccess={reloadTable}
+                  />
+                ),
+              },
+              {
+                key: 'delete',
+                permission: DEPARTMENT_PERMISSIONS.delete,
+                icon: <DeleteOutlined />,
+                label: <FormattedMessage id="common.button.delete" />,
+                onClick: () => handleDelete(record),
+                danger: true,
+              },
+            ]}
+          />
         ),
       },
     ],

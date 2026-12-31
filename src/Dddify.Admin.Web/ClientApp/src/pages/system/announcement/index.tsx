@@ -9,10 +9,11 @@ import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, history, useAccess, useLocation } from '@umijs/max';
-import { Button, Divider, Modal, Space, Tooltip, Typography } from 'antd';
+import { Button, Modal, Space, Tooltip, Typography } from 'antd';
 import dayjs from 'dayjs';
 import type { FC } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import RowActions from '@/components/business/RowActions';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import {
   deleteAnnouncement,
@@ -186,6 +187,12 @@ const AnnouncementPage: FC = () => {
         title: <FormattedMessage id="announcement.label.option" />,
         dataIndex: 'option',
         valueType: 'option',
+        hideInTable: !access.hasAny(
+          ANNOUNCEMENT_PERMISSIONS.update,
+          ANNOUNCEMENT_PERMISSIONS.publish,
+          ANNOUNCEMENT_PERMISSIONS.withdraw,
+          ANNOUNCEMENT_PERMISSIONS.delete,
+        ),
         fixed: 'right',
         width: 260,
         render: (_, record) => {
@@ -193,64 +200,65 @@ const AnnouncementPage: FC = () => {
           const isPublished = record.status === ANNOUNCEMENT_STATUS.Published;
 
           return (
-            <Space size={0} separator={<Divider orientation="vertical" />}>
-              {isDraft && access.has(ANNOUNCEMENT_PERMISSIONS.update) && (
-                <AnnouncementForm
-                  trigger={
-                    <Button type="link" size="small" icon={<EditOutlined />}>
-                      <FormattedMessage id="common.button.update" />
-                    </Button>
-                  }
-                  announcement={record}
-                  onSuccess={reloadTable}
-                />
-              )}
-
-              {isDraft && access.has(ANNOUNCEMENT_PERMISSIONS.publish) && (
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<SendOutlined />}
-                  onClick={() =>
+            <RowActions
+              items={[
+                {
+                  key: 'update',
+                  permission: ANNOUNCEMENT_PERMISSIONS.update,
+                  visible: isDraft,
+                  render: (
+                    <AnnouncementForm
+                      trigger={
+                        <Button
+                          type="link"
+                          size="small"
+                          icon={<EditOutlined />}
+                        >
+                          <FormattedMessage id="common.button.update" />
+                        </Button>
+                      }
+                      announcement={record}
+                      onSuccess={reloadTable}
+                    />
+                  ),
+                },
+                {
+                  key: 'publish',
+                  permission: ANNOUNCEMENT_PERMISSIONS.publish,
+                  visible: isDraft,
+                  icon: <SendOutlined />,
+                  label: <FormattedMessage id="announcement.action.publish" />,
+                  onClick: () =>
                     confirmAction(
                       record,
                       publishAnnouncement,
                       'announcement.confirm.publish.title',
                       'announcement.confirm.publish.description',
                       publishMessage,
-                    )
-                  }
-                >
-                  <FormattedMessage id="announcement.action.publish" />
-                </Button>
-              )}
-
-              {isPublished && access.has(ANNOUNCEMENT_PERMISSIONS.withdraw) && (
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<RollbackOutlined />}
-                  onClick={() =>
+                    ),
+                },
+                {
+                  key: 'withdraw',
+                  permission: ANNOUNCEMENT_PERMISSIONS.withdraw,
+                  visible: isPublished,
+                  icon: <RollbackOutlined />,
+                  label: <FormattedMessage id="announcement.action.withdraw" />,
+                  onClick: () =>
                     confirmAction(
                       record,
                       withdrawAnnouncement,
                       'announcement.confirm.withdraw.title',
                       'announcement.confirm.withdraw.description',
                       withdrawMessage,
-                    )
-                  }
-                >
-                  <FormattedMessage id="announcement.action.withdraw" />
-                </Button>
-              )}
-
-              {!isPublished && access.has(ANNOUNCEMENT_PERMISSIONS.delete) && (
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                  onClick={() =>
+                    ),
+                },
+                {
+                  key: 'delete',
+                  permission: ANNOUNCEMENT_PERMISSIONS.delete,
+                  visible: !isPublished,
+                  icon: <DeleteOutlined />,
+                  label: <FormattedMessage id="common.button.delete" />,
+                  onClick: () =>
                     confirmAction(
                       record,
                       deleteAnnouncement,
@@ -258,13 +266,11 @@ const AnnouncementPage: FC = () => {
                       'announcement.confirm.delete.description',
                       deleteMessage,
                       true,
-                    )
-                  }
-                >
-                  <FormattedMessage id="common.button.delete" />
-                </Button>
-              )}
-            </Space>
+                    ),
+                  danger: true,
+                },
+              ]}
+            />
           );
         },
       },

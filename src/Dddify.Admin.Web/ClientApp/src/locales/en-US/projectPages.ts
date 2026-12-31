@@ -65,6 +65,8 @@ export default {
   'user.label.option': 'Actions',
   'user.action.create': 'Create User',
   'user.action.update': 'Update User',
+  'user.action.disableAccount': 'Disable Account',
+  'user.action.enableAccount': 'Enable Account',
   'user.form.basicInfo': 'Basic information',
   'user.form.passwordSetup': 'Password setup',
   'user.action.assignRoles': 'Assign Roles',
@@ -72,13 +74,13 @@ export default {
   'user.confirm.delete.title': 'Delete this user?',
   'user.confirm.delete.description':
     'After deletion, the user account will become unavailable and the user will no longer be able to sign in or access the system.',
-  'user.tooltip.builtIn.delete': 'Built-in users cannot be deleted',
+  'user.tooltip.builtIn.delete': 'Built-in users cannot be deleted.',
   'user.confirm.disable.title': 'Disable this user?',
   'user.confirm.disable.description':
-    'After being disabled, the user will not be able to sign in again.',
+    'This user will no longer be able to sign in.',
   'user.confirm.enable.title': 'Enable this user?',
   'user.confirm.enable.description':
-    'After being enabled, the user can sign in to the system normally.',
+    'This user will be able to sign in again.',
   'user.resetPassword.title': 'Reset this user password?',
   'user.resetPassword.target': 'Reset the login password for user <strong>{name}</strong>?',
   'user.resetPassword.summary': 'The system will generate a new random password, invalidate the original password immediately, and send the reset notification to the user email:',
@@ -87,7 +89,6 @@ export default {
   'user.assignRoles.assigned': 'Assigned Roles',
   'user.assignRoles.searchPlaceholder': 'Search role name',
   'user.assignRoles.selectedCount': '{count} roles assigned',
-  'user.tag.builtIn': 'Built-in',
 
   'role.label.index': 'No.',
   'role.label.name': 'Role Name',
@@ -113,7 +114,7 @@ export default {
   'role.toolbar.selectedCount': '{selected} / {total} permissions selected',
   'role.tag.preset': 'Built-in',
   'role.tag.default': 'Default',
-  'role.tooltip.builtIn.delete': 'Built-in roles cannot be deleted',
+  'role.tooltip.builtIn.delete': 'Built-in roles cannot be deleted.',
 
   'permission.label.index': 'No.',
   'permission.label.name': 'Permission Name',
@@ -189,10 +190,11 @@ export default {
     'The lookup item value is used for business logic and data storage. It cannot be changed after creation.',
   'lookup.item.label.color': 'Color',
   'lookup.item.label.isPreset': 'Preset',
-  'lookup.item.label.isPreset.tooltip': 'Preset lookup items cannot be deleted',
+  'lookup.item.tooltip.preset.delete': 'Preset lookup items cannot be deleted.',
   'lookup.item.label.status': 'Status',
   'lookup.item.label.option': 'Actions',
   'lookup.item.action.create': 'Create Lookup Item',
+  'lookup.item.tooltip.selectLookup': 'Select a lookup before adding an item.',
   'lookup.item.action.update': 'Update Lookup Item',
 
   'announcement.label.index': 'No.',

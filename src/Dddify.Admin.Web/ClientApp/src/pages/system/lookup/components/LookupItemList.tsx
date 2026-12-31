@@ -8,9 +8,10 @@ import {
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { DragSortTable } from '@ant-design/pro-components';
 import { FormattedMessage, useAccess } from '@umijs/max';
-import { Button, Divider, Modal, Space, Tag, Tooltip } from 'antd';
+import { Button, Modal, Space, Tag, Tooltip } from 'antd';
 import type { FC, MutableRefObject } from 'react';
 import { useCallback, useMemo } from 'react';
+import RowActions from '@/components/business/RowActions';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import {
   deleteLookupItem,
@@ -161,67 +162,64 @@ const LookupItemList: FC<LookupItemListProps> = ({
         title: <FormattedMessage id="lookup.item.label.option" />,
         dataIndex: 'option',
         valueType: 'option',
+        hideInTable: !access.hasAny(
+          LOOKUP_PERMISSIONS.updateItem,
+          LOOKUP_PERMISSIONS.disableItem,
+          LOOKUP_PERMISSIONS.enableItem,
+          LOOKUP_PERMISSIONS.deleteItem,
+        ),
         width: 240,
         fixed: 'right',
         render: (_, record) => (
-          <Space size={0} separator={<Divider orientation="vertical" />}>
-            {access.has(LOOKUP_PERMISSIONS.updateItem) && (
-              <LookupItemForm
-                trigger={
-                  <Button type="link" size="small" icon={<EditOutlined />}>
-                    <FormattedMessage id="common.button.update" />
-                  </Button>
-                }
-                lookupId={lookupId}
-                item={record}
-                onSuccess={onSuccess}
-              />
-            )}
-
-            {record.isEnabled
-              ? access.has(LOOKUP_PERMISSIONS.disableItem) && (
-                  <Button
-                    type="link"
-                    size="small"
-                    danger
-                    icon={<CloseCircleOutlined />}
-                    onClick={() => handleDisable(record)}
-                  >
-                    <FormattedMessage id="common.button.disable" />
-                  </Button>
-                )
-              : access.has(LOOKUP_PERMISSIONS.enableItem) && (
-                  <Button
-                    type="link"
-                    size="small"
-                    icon={<CheckCircleOutlined />}
-                    onClick={() => handleEnable(record)}
-                  >
-                    <FormattedMessage id="common.button.enable" />
-                  </Button>
-                )}
-
-            {access.has(LOOKUP_PERMISSIONS.deleteItem) && (
-              <Tooltip
-                title={
-                  record.isPreset ? (
-                    <FormattedMessage id="lookup.item.label.isPreset.tooltip" />
-                  ) : undefined
-                }
-              >
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  disabled={record.isPreset}
-                  icon={<DeleteOutlined />}
-                  onClick={() => handleDelete(record)}
-                >
-                  <FormattedMessage id="common.button.delete" />
-                </Button>
-              </Tooltip>
-            )}
-          </Space>
+          <RowActions
+            items={[
+              {
+                key: 'updateItem',
+                permission: LOOKUP_PERMISSIONS.updateItem,
+                render: (
+                  <LookupItemForm
+                    trigger={
+                      <Button type="link" size="small" icon={<EditOutlined />}>
+                        <FormattedMessage id="common.button.update" />
+                      </Button>
+                    }
+                    lookupId={lookupId}
+                    item={record}
+                    onSuccess={onSuccess}
+                  />
+                ),
+              },
+              {
+                key: 'disableItem',
+                permission: LOOKUP_PERMISSIONS.disableItem,
+                visible: record.isEnabled,
+                icon: <CloseCircleOutlined />,
+                label: <FormattedMessage id="common.button.disable" />,
+                onClick: () => handleDisable(record),
+                danger: true,
+              },
+              {
+                key: 'enableItem',
+                permission: LOOKUP_PERMISSIONS.enableItem,
+                visible: !record.isEnabled,
+                icon: <CheckCircleOutlined />,
+                label: <FormattedMessage id="common.button.enable" />,
+                onClick: () => handleEnable(record),
+              },
+              {
+                key: 'deleteItem',
+                permission: LOOKUP_PERMISSIONS.deleteItem,
+                icon: <DeleteOutlined />,
+                label: <FormattedMessage id="common.button.delete" />,
+                onClick: () => handleDelete(record),
+                danger: true,
+                disabled: record.isPreset,
+                disabledReason: (
+                  <FormattedMessage id="lookup.item.tooltip.preset.delete" />
+                ),
+              },
+            ]}
+          />
         ),
       },
     ],
@@ -270,19 +268,29 @@ const LookupItemList: FC<LookupItemListProps> = ({
         headerTitle={
           <Space>
             {access.has(LOOKUP_PERMISSIONS.createItem) && (
-              <LookupItemForm
-                trigger={
-                  <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    disabled={!lookupId}
-                  >
-                    <FormattedMessage id="lookup.item.action.create" />
-                  </Button>
+              <Tooltip
+                title={
+                  !lookupId ? (
+                    <FormattedMessage id="lookup.item.tooltip.selectLookup" />
+                  ) : undefined
                 }
-                lookupId={lookupId}
-                onSuccess={onSuccess}
-              />
+              >
+                <span>
+                  <LookupItemForm
+                    trigger={
+                      <Button
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        disabled={!lookupId}
+                      >
+                        <FormattedMessage id="lookup.item.action.create" />
+                      </Button>
+                    }
+                    lookupId={lookupId}
+                    onSuccess={onSuccess}
+                  />
+                </span>
+              </Tooltip>
             )}
           </Space>
         }

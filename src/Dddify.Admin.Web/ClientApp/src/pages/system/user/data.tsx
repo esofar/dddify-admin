@@ -22,6 +22,15 @@ export const USER_PERMISSIONS = {
   resetPassword: 'system:user:reset-password',
 } as const;
 
+export const USER_ACTION_PERMISSIONS = [
+  USER_PERMISSIONS.update,
+  USER_PERMISSIONS.delete,
+  USER_PERMISSIONS.enable,
+  USER_PERMISSIONS.disable,
+  USER_PERMISSIONS.assignRoles,
+  USER_PERMISSIONS.resetPassword,
+] as const;
+
 export type UserGenderValue = (typeof USER_GENDER)[keyof typeof USER_GENDER];
 
 export type UserStatusValue = (typeof USER_STATUS)[keyof typeof USER_STATUS];
