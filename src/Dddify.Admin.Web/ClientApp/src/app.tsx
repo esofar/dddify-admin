@@ -111,7 +111,9 @@ export const layout: RunTimeLayoutConfig = ({
     // waterMarkProps: {
     //   content: initialState?.currentUser?.name,
     // },
-    footerRender: () => <Footer />,
+    style: { height: '100dvh', minHeight: 0, overflow: 'hidden' },
+    contentStyle: { minHeight: 0, overflow: 'auto' },
+    footerRender: false,
     onPageChange: () => {
       const { location } = history;
       // 如果没有登录，重定向到 login
@@ -161,6 +163,9 @@ export const layout: RunTimeLayoutConfig = ({
       return (
         <>
           {children}
+          <div style={{ marginTop: 'auto' }}>
+            <Footer />
+          </div>
           <SettingDrawer
             disableUrlParams
             enableDarkTheme

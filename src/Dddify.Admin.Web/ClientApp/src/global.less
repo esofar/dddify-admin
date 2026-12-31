@@ -50,6 +50,27 @@ body,
     sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
+// 让布局设置按钮显示在表格固定列上方。
+#root .ant-pro-setting-drawer-handle {
+  z-index: 10;
+}
+
+.ant-pro-layout-content {
+  &,
+  .ant-table,
+  .ant-table-content,
+  .ant-table-body {
+    scrollbar-width: thin;
+    scrollbar-color: auto;
+  }
+}
+
+.ant-pro-page-container .ant-pro-page-container-warp-page-header {
+  .ant-breadcrumb.ant-page-header-breadcrumb {
+    padding-block-start: 4px;
+  }
+}
+
 .colorWeak {
   filter: invert(80%);
 }
