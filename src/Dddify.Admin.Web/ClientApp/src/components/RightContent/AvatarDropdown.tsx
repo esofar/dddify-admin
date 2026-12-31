@@ -1,13 +1,10 @@
-import {
-  LogoutOutlined,
-  SkinOutlined,
-} from '@ant-design/icons';
+import { LogoutOutlined, SkinOutlined } from '@ant-design/icons';
 import { history, useModel } from '@umijs/max';
 import type { MenuProps } from 'antd';
 import { message, Spin } from 'antd';
 import React, { startTransition } from 'react';
-import { getFingerprint } from '@/hooks/useFingerprint';
 import { logout } from '@/services/v1/auth';
+import { getFingerprint } from '@/utils/fingerprint';
 import { clearAccessToken } from '@/utils/request';
 import HeaderDropdown from '../HeaderDropdown';
 

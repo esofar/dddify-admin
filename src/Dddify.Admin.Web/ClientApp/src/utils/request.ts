@@ -1,8 +1,8 @@
 import type { RequestOptions } from '@@/plugin-request/request';
 import { getIntl, history, request } from '@umijs/max';
 import { message } from 'antd';
-import { getFingerprint } from '@/hooks/useFingerprint';
 import { exchangeRefreshToken } from '@/services/v1/auth';
+import { getFingerprint } from '@/utils/fingerprint';
 
 const AUTHORIZATION_HEADER = 'Authorization';
 const DEVICE_ID_HEADER = 'X-Device-Id';
@@ -83,7 +83,10 @@ export function getHttpErrorMessage(error: any) {
 
 function getRequestPath(url: string) {
   try {
-    const baseUrl = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
+    const baseUrl =
+      typeof window === 'undefined'
+        ? 'http://localhost'
+        : window.location.origin;
 
     return new URL(url, baseUrl).pathname;
   } catch {
@@ -155,13 +158,22 @@ export const authResponseInterceptor: [
   async (response: any) => {
     const originalConfig = response?.config || {};
     const status = response?.status;
-    const requestUrl = response?.request?.responseURL || originalConfig.url || '';
+    const requestUrl =
+      response?.request?.responseURL || originalConfig.url || '';
 
-    if (status !== 401 || isTokenWhiteUrl(requestUrl) || originalConfig._retry) {
+    if (
+      status !== 401 ||
+      isTokenWhiteUrl(requestUrl) ||
+      originalConfig._retry
+    ) {
       return response;
     }
 
-    const { success, data: newAccessToken, errorMessage } = await refreshAccessToken();
+    const {
+      success,
+      data: newAccessToken,
+      errorMessage,
+    } = await refreshAccessToken();
 
     if (!success || !newAccessToken) {
       clearAccessToken();

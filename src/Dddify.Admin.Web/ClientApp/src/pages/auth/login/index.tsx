@@ -14,14 +14,14 @@ import {
 import { FormattedMessage, Helmet, useIntl } from '@umijs/max';
 import { App, Tabs } from 'antd';
 import { createStyles } from 'antd-style';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Footer, LangDropdown } from '@/components';
-import { getFingerprint, useFingerprint } from '@/hooks/useFingerprint';
 import {
   loginWithPassword,
   loginWithVerificationCode,
   sendEmailVerificationCode,
 } from '@/services/v1/auth';
+import { getFingerprint } from '@/utils/fingerprint';
 import { saveAccessToken } from '@/utils/request';
 import Settings from '../../../../config/defaultSettings';
 
@@ -96,8 +96,11 @@ const Login: React.FC = () => {
   const [type, setType] = useState<string>('password');
   const { styles } = useStyles();
   const { message } = App.useApp();
-  const { ready, deviceId, deviceName } = useFingerprint();
   const intl = useIntl();
+
+  useEffect(() => {
+    void getFingerprint();
+  }, []);
 
   /**
    * Validate redirect URL to prevent open redirect attacks
@@ -126,12 +129,10 @@ const Login: React.FC = () => {
     captcha?: string;
     isPersistent?: boolean;
   }) => {
-    const fingerprint = ready
-      ? { deviceId, deviceName }
-      : await getFingerprint();
+    const { deviceId, deviceName } = await getFingerprint();
     const credentials = {
-      deviceId: fingerprint.deviceId,
-      deviceName: fingerprint.deviceName,
+      deviceId,
+      deviceName,
       isPersistent: values.isPersistent ?? false,
     };
     const {
@@ -314,9 +315,10 @@ const Login: React.FC = () => {
                 },
               ]}
               onGetCaptcha={async (email) => {
-                const { success, errorMessage } = await sendEmailVerificationCode({
-                  email: email.trim(),
-                });
+                const { success, errorMessage } =
+                  await sendEmailVerificationCode({
+                    email: email.trim(),
+                  });
                 if (!success) {
                   throw new Error(
                     errorMessage ??

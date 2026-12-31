@@ -14,7 +14,7 @@ vi.mock('@umijs/max', () => ({
   request: vi.fn(),
 }));
 vi.mock('antd', () => ({ message: { error: vi.fn() } }));
-vi.mock('@/hooks/useFingerprint', () => ({
+vi.mock('@/utils/fingerprint', () => ({
   getFingerprint: async () => ({ deviceId: 'browser' }),
 }));
 vi.mock('@/services/v1/auth', () => ({ exchangeRefreshToken: vi.fn() }));
@@ -36,6 +36,7 @@ it('treats a missing refresh cookie as a signed-out session', async () => {
 
   await expect(authResponseInterceptor[0](response)).resolves.toBe(response);
   const options = vi.mocked(exchangeRefreshToken).mock.calls[0]?.[0];
+  expect(options?.headers).toMatchObject({ 'X-Device-Id': 'browser' });
   expect(options?.skipErrorHandler).toBe(true);
   expect(options?.validateStatus(401)).toBe(false);
   expect(getAccessToken()).toBe('');

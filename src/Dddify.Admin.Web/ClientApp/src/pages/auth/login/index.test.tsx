@@ -14,13 +14,11 @@ vi.mock('@/components', () => ({
   LangDropdown: () => null,
 }));
 vi.mock('@/utils/request', () => ({ saveAccessToken: vi.fn() }));
-vi.mock('@/hooks/useFingerprint', () => ({
-  useFingerprint: () => ({
-    ready: true,
+vi.mock('@/utils/fingerprint', () => ({
+  getFingerprint: vi.fn(async () => ({
     deviceId: 'device',
     deviceName: 'browser',
-  }),
-  getFingerprint: vi.fn(),
+  })),
 }));
 vi.mock('@umijs/max', async () => {
   const { default: messages } = await import('@/locales/zh-CN/projectPages');
@@ -33,6 +31,7 @@ vi.mock('@umijs/max', async () => {
   };
 });
 
+import { getFingerprint } from '@/utils/fingerprint';
 import Login from './index';
 
 function showLogin() {
@@ -59,6 +58,7 @@ describe('邮箱登录', () => {
 
   it('提供密码和验证码登录，切换时保留邮箱', () => {
     showLogin();
+    expect(getFingerprint).toHaveBeenCalled();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
     expect(screen.getByRole('tab', { name: '密码登录' })).toHaveAttribute(
       'aria-selected',
