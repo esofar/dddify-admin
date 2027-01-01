@@ -42,7 +42,7 @@ const permissions = ['child', 'root', 'other'].map((id) => ({
   id,
   code: id,
   name: id,
-  type: 'Menu',
+  type: id === 'root' ? 'Catalog' : id === 'child' ? 'Button' : 'Menu',
   order: 0,
   parentId: id === 'child' ? 'root' : null,
 }));
@@ -201,6 +201,24 @@ it('blocks unknown permissions until reloaded', async () => {
   expect(assignRolePermissions).not.toHaveBeenCalled();
 });
 
+it('aligns localized type tags with permission names and hides type icons', async () => {
+  setup('permissions');
+  await screen.findByText('role.toolbar.selectAll');
+  for (const [name, type, color] of [
+    ['root', 'catalog', 'purple'],
+    ['other', 'menu', 'blue'],
+    ['child', 'button', 'cyan'],
+  ]) {
+    const title = screen.getByText(name);
+    const row = title.closest('.ant-tree-treenode');
+    const tag = screen.getByText(`permission.type.${type}`);
+    expect(row).toContainElement(tag);
+    expect(tag).toHaveClass(`ant-tag-${color}`);
+    expect(tag.parentElement).toHaveStyle({ height: '32px' });
+    expect(row?.querySelector('.ant-tree-iconEle')).toBeNull();
+  }
+});
+
 it('filters by name, keeps parent paths and restores collapsed branches', async () => {
   setup('permissions');
   const input = await screen.findByPlaceholderText(
@@ -213,6 +231,8 @@ it('filters by name, keeps parent paths and restores collapsed branches', async 
     await screen.findByText('child', { selector: 'mark' }),
   ).toBeInTheDocument();
   expect(screen.getByText('root')).toBeInTheDocument();
+  expect(screen.getByText('permission.type.button')).toBeInTheDocument();
+  expect(screen.queryByText('permission.type.menu')).not.toBeInTheDocument();
   expect(screen.queryByText('other')).not.toBeInTheDocument();
   expect(all).toBeDisabled();
   expect(all).toBePartiallyChecked();

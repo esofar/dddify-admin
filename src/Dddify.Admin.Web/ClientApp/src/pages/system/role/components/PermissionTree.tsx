@@ -3,15 +3,18 @@ import { FormattedMessage, useIntl } from '@umijs/max';
 import {
   Button,
   Checkbox,
+  ConfigProvider,
   Divider,
   Empty,
   Flex,
   Input,
+  Tag,
   Tree,
   Typography,
   theme,
 } from 'antd';
 import { useMemo, useState } from 'react';
+import { permissionTypeValueEnum } from '../../permission/data';
 import {
   type buildPermissionTree,
   filterPermissionTree,
@@ -24,6 +27,21 @@ type PermissionTreeProps = {
   disabled: boolean;
   onChange: (ids: string[]) => void;
 };
+
+const nodeHeight = 32;
+
+function highlightName(name: string, keyword: string) {
+  const start = keyword ? name.toLowerCase().indexOf(keyword) : -1;
+  if (start < 0) return name;
+  const end = start + keyword.length;
+  return (
+    <>
+      {name.slice(0, start)}
+      <mark>{name.slice(start, end)}</mark>
+      {name.slice(end)}
+    </>
+  );
+}
 
 export default function PermissionTree({
   tree,
@@ -100,38 +118,59 @@ export default function PermissionTree({
       <Divider style={{ margin: 0 }} />
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
         {roots.length ? (
-          <Tree
-            key={keyword}
-            checkable
-            checkStrictly
-            showIcon
-            showLine
-            blockNode
-            selectable={false}
-            disabled={disabled}
-            treeData={roots}
-            checkedKeys={checked}
-            expandedKeys={expandedKeys}
-            onCheck={(_, info) =>
-              onChange(
-                tree.toggle(checked, String(info.node.key), info.checked),
-              )
-            }
-            onExpand={(keys) => setExpandedKeys(keys.map(String))}
-            titleRender={(node) => {
-              const name = node.title;
-              const start = keyword ? name.toLowerCase().indexOf(keyword) : -1;
-              if (start < 0) return name;
-              const end = start + keyword.length;
-              return (
-                <>
-                  {name.slice(0, start)}
-                  <mark>{name.slice(start, end)}</mark>
-                  {name.slice(end)}
-                </>
-              );
-            }}
-          />
+          <ConfigProvider
+            theme={{ components: { Tree: { titleHeight: nodeHeight } } }}
+          >
+            <Tree
+              key={keyword}
+              checkable
+              checkStrictly
+              styles={{
+                item: { marginBottom: 0 },
+                itemTitle: { display: 'block', contain: 'inline-size' },
+              }}
+              showLine
+              blockNode
+              selectable={false}
+              disabled={disabled}
+              treeData={roots}
+              checkedKeys={checked}
+              expandedKeys={expandedKeys}
+              onCheck={(_, info) =>
+                onChange(
+                  tree.toggle(checked, String(info.node.key), info.checked),
+                )
+              }
+              onExpand={(keys) => setExpandedKeys(keys.map(String))}
+              titleRender={(node) => {
+                const option = permissionTypeValueEnum[node.type];
+                return (
+                  <Flex
+                    align="center"
+                    justify="space-between"
+                    gap="small"
+                    style={{ height: nodeHeight }}
+                  >
+                    <Typography.Text
+                      ellipsis={{ tooltip: node.title }}
+                      style={{ minWidth: 0 }}
+                    >
+                      {highlightName(node.title, keyword)}
+                    </Typography.Text>
+                    {option && (
+                      <Tag
+                        color={option.color}
+                        variant="filled"
+                        style={{ flexShrink: 0, marginInlineEnd: 0 }}
+                      >
+                        {option.text}
+                      </Tag>
+                    )}
+                  </Flex>
+                );
+              }}
+            />
+          </ConfigProvider>
         ) : (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}

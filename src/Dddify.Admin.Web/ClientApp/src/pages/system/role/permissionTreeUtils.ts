@@ -1,8 +1,8 @@
 import type { TreeDataNode } from 'antd';
-import { permissionTypeValueEnum } from '../permission/data';
 
 type Node = Omit<TreeDataNode, 'children' | 'title'> & {
   title: string;
+  type: string;
   key: string;
   parentId?: string;
   children: Node[];
@@ -17,7 +17,7 @@ export function buildPermissionTree(items: API.PermissionDto[]) {
       key: item.id,
       parentId: item.parentId,
       title: item.name,
-      icon: permissionTypeValueEnum[item.type]?.icon,
+      type: item.type,
       children: [],
     });
   }

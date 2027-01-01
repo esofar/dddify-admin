@@ -43,7 +43,7 @@ export const permissionTypeValueEnum: Record<
   Button: {
     text: <FormattedMessage id="permission.type.button" />,
     icon: <ControlOutlined />,
-    color: 'green',
+    color: 'cyan',
   },
 };
 
