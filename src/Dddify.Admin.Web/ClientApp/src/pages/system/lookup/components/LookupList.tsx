@@ -38,6 +38,7 @@ const LookupList: FC<LookupListProps> = ({
       modalApi.confirm({
         title: <FormattedMessage id="lookup.confirm.delete.title" />,
         content: <FormattedMessage id="lookup.confirm.delete.description" />,
+        okText: <FormattedMessage id="common.button.delete" />,
         okButtonProps: {
           danger: true,
         },

@@ -61,6 +61,7 @@ const DepartmentPage: FC = () => {
         content: (
           <FormattedMessage id="department.confirm.delete.description" />
         ),
+        okText: <FormattedMessage id="common.button.delete" />,
         okButtonProps: {
           danger: true,
         },

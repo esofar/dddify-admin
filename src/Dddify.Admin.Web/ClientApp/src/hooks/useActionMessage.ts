@@ -9,11 +9,6 @@ import { useMemo } from 'react';
  * 各操作方法成功时返回 true，失败时返回 false。失败提示优先使用后端的
  * `errorMessage`，缺失时使用对应的国际化文案。请求抛出的异常由调用方处理。
  *
- * 根据操作类型调用对应的提示方法。可用方法包括
- * `createMessage`、`updateMessage`、`deleteMessage`、`resetMessage`、
- * `disableMessage`、`enableMessage`、`assignMessage` 或 `orderMessage`。
- * 发布和撤回分别使用 `publishMessage` 和 `withdrawMessage`。
- *
  * @example
  * ```tsx
  * const { contextHolder, createMessage, updateMessage } = useActionMessage();

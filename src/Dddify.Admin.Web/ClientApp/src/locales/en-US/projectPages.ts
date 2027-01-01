@@ -73,7 +73,7 @@ export default {
   'user.action.resetPassword': 'Reset Password',
   'user.confirm.delete.title': 'Delete this user?',
   'user.confirm.delete.description':
-    'After deletion, the user account will become unavailable and the user will no longer be able to sign in or access the system.',
+    'This action cannot be undone. To temporarily restrict access, disable the user instead.',
   'user.tooltip.builtIn.delete': 'Built-in users cannot be deleted.',
   'user.confirm.disable.title': 'Disable this user?',
   'user.confirm.disable.description':

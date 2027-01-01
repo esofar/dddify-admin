@@ -50,75 +50,79 @@ const LookupItemList: FC<LookupItemListProps> = ({
 
   const lookupId = lookup?.id;
 
-  const runItemAction = useCallback(
-    async (
-      item: API.LookupItemDto,
-      action: (params: {
-        id: string;
-        itemId: string;
-      }) => Promise<API.ApiResult>,
-      notify: (result: API.ApiResult) => boolean,
-    ) => {
-      if (!lookupId) {
-        return;
-      }
-
-      const result = await action({
-        id: lookupId,
-        itemId: item.id,
-      });
-
-      if (!notify(result)) {
-        return;
-      }
-      onSuccess?.();
-    },
-    [lookupId, onSuccess],
-  );
-
   const handleDisable = useCallback(
     (item: API.LookupItemDto) => {
       modalApi.confirm({
         title: <FormattedMessage id="lookup.item.confirm.disable.title" />,
+        okText: <FormattedMessage id="common.button.disable" />,
         content: (
           <FormattedMessage id="lookup.item.confirm.disable.description" />
         ),
         okButtonProps: {
           danger: true,
         },
-        onOk: () => runItemAction(item, disableLookupItem, disableMessage),
+        onOk: async () => {
+          if (!lookupId) return;
+          const result = await disableLookupItem({
+            id: lookupId,
+            itemId: item.id,
+          });
+          if (disableMessage(result)) {
+            onSuccess?.();
+          }
+        },
       });
     },
-    [disableMessage, modalApi, runItemAction],
+    [disableMessage, lookupId, modalApi, onSuccess],
   );
 
   const handleEnable = useCallback(
     (item: API.LookupItemDto) => {
       modalApi.confirm({
         title: <FormattedMessage id="lookup.item.confirm.enable.title" />,
+        okText: <FormattedMessage id="common.button.enable" />,
         content: (
           <FormattedMessage id="lookup.item.confirm.enable.description" />
         ),
-        onOk: () => runItemAction(item, enableLookupItem, enableMessage),
+        onOk: async () => {
+          if (!lookupId) return;
+          const result = await enableLookupItem({
+            id: lookupId,
+            itemId: item.id,
+          });
+          if (enableMessage(result)) {
+            onSuccess?.();
+          }
+        },
       });
     },
-    [enableMessage, modalApi, runItemAction],
+    [enableMessage, lookupId, modalApi, onSuccess],
   );
 
   const handleDelete = useCallback(
     (item: API.LookupItemDto) => {
       modalApi.confirm({
         title: <FormattedMessage id="lookup.item.confirm.delete.title" />,
+        okText: <FormattedMessage id="common.button.delete" />,
         content: (
           <FormattedMessage id="lookup.item.confirm.delete.description" />
         ),
         okButtonProps: {
           danger: true,
         },
-        onOk: () => runItemAction(item, deleteLookupItem, deleteMessage),
+        onOk: async () => {
+          if (!lookupId) return;
+          const result = await deleteLookupItem({
+            id: lookupId,
+            itemId: item.id,
+          });
+          if (deleteMessage(result)) {
+            onSuccess?.();
+          }
+        },
       });
     },
-    [deleteMessage, modalApi, runItemAction],
+    [deleteMessage, lookupId, modalApi, onSuccess],
   );
 
   const columns = useMemo<ProColumns<API.LookupItemDto>[]>(

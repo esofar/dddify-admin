@@ -66,7 +66,7 @@ export default {
   'user.action.assignRoles': '分配角色',
   'user.action.resetPassword': '重置密码',
   'user.confirm.delete.title': '确认删除该用户？',
-  'user.confirm.delete.description': '删除后用户账号将不可用，用户将无法继续登录或访问系统。',
+  'user.confirm.delete.description': '删除后不可恢复。如需暂时限制访问，建议禁用该用户。',
   'user.tooltip.builtIn.delete': '系统内置用户不可删除',
   'user.confirm.disable.title': '确认禁用该用户？',
   'user.confirm.disable.description': '禁用后，该用户将无法登录系统。',

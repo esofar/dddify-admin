@@ -38,6 +38,7 @@ const RolePage: FC = () => {
       modalApi.confirm({
         title: <FormattedMessage id="role.confirm.delete.title" />,
         content: <FormattedMessage id="role.confirm.delete.description" />,
+        okText: <FormattedMessage id="common.button.delete" />,
         okButtonProps: {
           danger: true,
         },

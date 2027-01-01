@@ -32,8 +32,6 @@ import {
 
 const { Text } = Typography;
 
-type AnnouncementAction = (params: { id: string }) => Promise<API.ApiResult>;
-
 const formatDate = (value?: string | null) =>
   value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-';
 
@@ -77,30 +75,64 @@ const AnnouncementPage: FC = () => {
     queryClient.invalidateQueries({ queryKey: ['announcements'] });
   }, [queryClient]);
 
-  const confirmAction = useCallback(
-    (
-      record: API.AnnouncementListDto,
-      action: AnnouncementAction,
-      titleId: string,
-      descriptionId: string,
-      notify: (result: API.ApiResult) => boolean,
-      danger?: boolean,
-    ) => {
+  const handlePublish = useCallback(
+    (record: API.AnnouncementListDto) => {
       modalApi.confirm({
-        title: <FormattedMessage id={titleId} />,
-        content: <FormattedMessage id={descriptionId} />,
-        okButtonProps: {
-          danger,
-        },
+        title: <FormattedMessage id="announcement.confirm.publish.title" />,
+        content: (
+          <FormattedMessage id="announcement.confirm.publish.description" />
+        ),
+        okText: <FormattedMessage id="announcement.action.publish" />,
+
         onOk: async () => {
-          const result = await action({ id: record.id });
-          if (notify(result)) {
+          const result = await publishAnnouncement({ id: record.id });
+          if (publishMessage(result)) {
             reloadTable();
           }
         },
       });
     },
-    [modalApi, reloadTable],
+    [modalApi, publishMessage, reloadTable],
+  );
+
+  const handleWithdraw = useCallback(
+    (record: API.AnnouncementListDto) => {
+      modalApi.confirm({
+        title: <FormattedMessage id="announcement.confirm.withdraw.title" />,
+        content: (
+          <FormattedMessage id="announcement.confirm.withdraw.description" />
+        ),
+        okText: <FormattedMessage id="announcement.action.withdraw" />,
+
+        onOk: async () => {
+          const result = await withdrawAnnouncement({ id: record.id });
+          if (withdrawMessage(result)) {
+            reloadTable();
+          }
+        },
+      });
+    },
+    [modalApi, withdrawMessage, reloadTable],
+  );
+
+  const handleDelete = useCallback(
+    (record: API.AnnouncementListDto) => {
+      modalApi.confirm({
+        title: <FormattedMessage id="announcement.confirm.delete.title" />,
+        content: (
+          <FormattedMessage id="announcement.confirm.delete.description" />
+        ),
+        okText: <FormattedMessage id="common.button.delete" />,
+        okButtonProps: { danger: true },
+        onOk: async () => {
+          const result = await deleteAnnouncement({ id: record.id });
+          if (deleteMessage(result)) {
+            reloadTable();
+          }
+        },
+      });
+    },
+    [modalApi, deleteMessage, reloadTable],
   );
 
   const columns = useMemo<ProColumns<API.AnnouncementListDto>[]>(
@@ -228,14 +260,7 @@ const AnnouncementPage: FC = () => {
                   visible: isDraft,
                   icon: <SendOutlined />,
                   label: <FormattedMessage id="announcement.action.publish" />,
-                  onClick: () =>
-                    confirmAction(
-                      record,
-                      publishAnnouncement,
-                      'announcement.confirm.publish.title',
-                      'announcement.confirm.publish.description',
-                      publishMessage,
-                    ),
+                  onClick: () => handlePublish(record),
                 },
                 {
                   key: 'withdraw',
@@ -243,14 +268,7 @@ const AnnouncementPage: FC = () => {
                   visible: isPublished,
                   icon: <RollbackOutlined />,
                   label: <FormattedMessage id="announcement.action.withdraw" />,
-                  onClick: () =>
-                    confirmAction(
-                      record,
-                      withdrawAnnouncement,
-                      'announcement.confirm.withdraw.title',
-                      'announcement.confirm.withdraw.description',
-                      withdrawMessage,
-                    ),
+                  onClick: () => handleWithdraw(record),
                 },
                 {
                   key: 'delete',
@@ -258,15 +276,7 @@ const AnnouncementPage: FC = () => {
                   visible: !isPublished,
                   icon: <DeleteOutlined />,
                   label: <FormattedMessage id="common.button.delete" />,
-                  onClick: () =>
-                    confirmAction(
-                      record,
-                      deleteAnnouncement,
-                      'announcement.confirm.delete.title',
-                      'announcement.confirm.delete.description',
-                      deleteMessage,
-                      true,
-                    ),
+                  onClick: () => handleDelete(record),
                   danger: true,
                 },
               ]}
@@ -275,14 +285,7 @@ const AnnouncementPage: FC = () => {
         },
       },
     ],
-    [
-      access,
-      confirmAction,
-      reloadTable,
-      publishMessage,
-      withdrawMessage,
-      deleteMessage,
-    ],
+    [access, handlePublish, handleWithdraw, handleDelete, reloadTable],
   );
 
   return (

@@ -44,6 +44,7 @@ const PermissionPage: FC = () => {
         content: (
           <FormattedMessage id="permission.confirm.delete.description" />
         ),
+        okText: <FormattedMessage id="common.button.delete" />,
         okButtonProps: {
           danger: true,
         },

@@ -41,8 +41,6 @@ import {
 
 const { Text } = Typography;
 
-type UserAction = (params: { id: string }) => Promise<API.ApiResult>;
-
 const UserPage: FC = () => {
   const access = useAccess();
   const { locale } = useIntl();
@@ -117,30 +115,57 @@ const UserPage: FC = () => {
     [modalApi, resetMessage],
   );
 
-  const handleConfirmUserAction = useCallback(
-    (
-      record: API.UserListDto,
-      action: UserAction,
-      titleId: string,
-      descriptionId: string,
-      notify: (result: API.ApiResult) => boolean,
-      danger?: boolean,
-    ) => {
+  const handleEnable = useCallback(
+    (record: API.UserListDto) => {
       modalApi.confirm({
-        title: <FormattedMessage id={titleId} />,
-        content: <FormattedMessage id={descriptionId} />,
-        okButtonProps: {
-          danger,
-        },
+        title: <FormattedMessage id="user.confirm.enable.title" />,
+        content: <FormattedMessage id="user.confirm.enable.description" />,
+        okText: <FormattedMessage id="common.button.enable" />,
         onOk: async () => {
-          const result = await action({ id: record.id });
-          if (notify(result)) {
+          const result = await enableUser({ id: record.id });
+          if (enableMessage(result)) {
             reloadTable();
           }
         },
       });
     },
-    [modalApi, reloadTable],
+    [enableMessage, modalApi, reloadTable],
+  );
+
+  const handleDisable = useCallback(
+    (record: API.UserListDto) => {
+      modalApi.confirm({
+        title: <FormattedMessage id="user.confirm.disable.title" />,
+        content: <FormattedMessage id="user.confirm.disable.description" />,
+        okText: <FormattedMessage id="common.button.disable" />,
+        okButtonProps: { danger: true },
+        onOk: async () => {
+          const result = await disableUser({ id: record.id });
+          if (disableMessage(result)) {
+            reloadTable();
+          }
+        },
+      });
+    },
+    [disableMessage, modalApi, reloadTable],
+  );
+
+  const handleDelete = useCallback(
+    (record: API.UserListDto) => {
+      modalApi.confirm({
+        title: <FormattedMessage id="user.confirm.delete.title" />,
+        content: <FormattedMessage id="user.confirm.delete.description" />,
+        okText: <FormattedMessage id="common.button.delete" />,
+        okButtonProps: { danger: true },
+        onOk: async () => {
+          const result = await deleteUser({ id: record.id });
+          if (deleteMessage(result)) {
+            reloadTable();
+          }
+        },
+      });
+    },
+    [deleteMessage, modalApi, reloadTable],
   );
 
   const columns = useMemo<ProColumns<API.UserListDto>[]>(
@@ -266,7 +291,7 @@ const UserPage: FC = () => {
         dataIndex: 'option',
         valueType: 'option',
         fixed: 'right',
-        width: 240,
+        width: 220,
         hideInTable: !access.hasAny(...USER_ACTION_PERMISSIONS),
         render: (_, record) => (
           <RowActions
@@ -301,15 +326,7 @@ const UserPage: FC = () => {
                 visible: record.status === USER_STATUS.Enabled,
                 icon: <CloseCircleOutlined />,
                 label: <FormattedMessage id="user.action.disableAccount" />,
-                onClick: () =>
-                  handleConfirmUserAction(
-                    record,
-                    disableUser,
-                    'user.confirm.disable.title',
-                    'user.confirm.disable.description',
-                    disableMessage,
-                    true,
-                  ),
+                onClick: () => handleDisable(record),
               },
               {
                 key: 'enable',
@@ -318,14 +335,7 @@ const UserPage: FC = () => {
                 visible: record.status !== USER_STATUS.Enabled,
                 icon: <CheckCircleOutlined />,
                 label: <FormattedMessage id="user.action.enableAccount" />,
-                onClick: () =>
-                  handleConfirmUserAction(
-                    record,
-                    enableUser,
-                    'user.confirm.enable.title',
-                    'user.confirm.enable.description',
-                    enableMessage,
-                  ),
+                onClick: () => handleEnable(record),
               },
               {
                 key: 'resetPassword',
@@ -342,18 +352,12 @@ const UserPage: FC = () => {
                 divider: true,
                 danger: true,
                 disabled: record.isBuiltIn,
-                disabledReason: <FormattedMessage id="user.tooltip.builtIn.delete" />,
+                disabledReason: (
+                  <FormattedMessage id="user.tooltip.builtIn.delete" />
+                ),
                 icon: <DeleteOutlined />,
                 label: <FormattedMessage id="common.button.delete" />,
-                onClick: () =>
-                  handleConfirmUserAction(
-                    record,
-                    deleteUser,
-                    'user.confirm.delete.title',
-                    'user.confirm.delete.description',
-                    deleteMessage,
-                    true,
-                  ),
+                onClick: () => handleDelete(record),
               },
             ]}
           />
@@ -364,13 +368,12 @@ const UserPage: FC = () => {
       access,
       locale,
       departments,
-      handleConfirmUserAction,
+      handleEnable,
+      handleDisable,
+      handleDelete,
       handleResetPassword,
       reloadTable,
       roleValueEnum,
-      deleteMessage,
-      enableMessage,
-      disableMessage,
     ],
   );
 
