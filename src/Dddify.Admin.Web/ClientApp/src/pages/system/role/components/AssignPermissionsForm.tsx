@@ -1,305 +1,166 @@
+import {
+  ExclamationCircleOutlined,
+  InfoCircleOutlined,
+} from '@ant-design/icons';
 import { DrawerForm } from '@ant-design/pro-components';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { FormattedMessage } from '@umijs/max';
-import type { TreeDataNode, TreeProps } from 'antd';
-import { Button, Space, Tree, Typography, theme } from 'antd';
-import type { FC } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Divider, Flex, Grid, Tag, Typography, theme } from 'antd';
+import { useId, useState } from 'react';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import { getAllPermissions } from '@/services/v1/permission';
 import { assignRolePermissions, getRolePermissions } from '@/services/v1/role';
-import { permissionTypeValueEnum } from '../../permission/data';
-
-const { Text } = Typography;
-
-const EMPTY_PERMISSIONS: API.PermissionDto[] = [];
-const EMPTY_ROLE_PERMISSIONS: API.RolePermissionDto[] = [];
+import { buildPermissionTree } from '../permissionTreeUtils';
+import PermissionTree from './PermissionTree';
+import RoleLoadState from './RoleLoadState';
 
 type AssignPermissionsFormProps = {
-  open: boolean;
-  role?: API.RoleListDto;
-  onOpenChange: (open: boolean) => void;
-  onSuccess?: () => void;
+  role: Pick<API.RoleListDto, 'id' | 'name'>;
+  onClose: () => void;
+  onSuccess: () => void;
 };
-
-const AssignPermissionsForm: FC<AssignPermissionsFormProps> = ({
-  open,
+export default function AssignPermissionsForm({
   role,
-  onOpenChange,
+  onClose,
   onSuccess,
-}) => {
-  const queryClient = useQueryClient();
+}: AssignPermissionsFormProps) {
   const { token } = theme.useToken();
+  const { sm } = Grid.useBreakpoint();
   const { contextHolder, assignMessage } = useActionMessage();
-  const [checkedKeys, setCheckedKeys] = useState<React.Key[]>([]);
-  const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([]);
-
-  const { data: permissions } = useQuery<API.PermissionDto[]>({
-    queryKey: ['roles', 'permissions', 'all'],
-    enabled: open,
-    queryFn: async () => {
-      const { success, data, errorMessage } = await getAllPermissions();
-
-      if (!success || !data) {
-        throw new Error(errorMessage ?? 'Load permissions failed.');
-      }
-
-      return data as API.PermissionDto[];
-    },
-  });
-
-  const { data: rolePermissions } = useQuery<API.RolePermissionDto[]>({
-    queryKey: ['roles', role?.id, 'permissions'],
-    enabled: open && Boolean(role?.id),
-    queryFn: async () => {
-      if (!role?.id) {
-        return [] as API.RolePermissionDto[];
-      }
-
-      const { success, data, errorMessage } = await getRolePermissions({
-        id: role.id,
+  const [draft, setDraft] = useState<string[]>();
+  const sessionId = useId();
+  // 权限目录跨角色复用，角色的已分配权限每次打开重新读取。
+  const catalog = useQuery({
+    queryKey: ['permissions', 'all'],
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }): Promise<API.PermissionDto[]> => {
+      const { success, data, errorMessage } = await getAllPermissions({
+        signal,
       });
-
-      if (!success || !data) {
-        throw new Error(errorMessage ?? 'Load role permissions failed.');
-      }
-
-      return data as API.RolePermissionDto[];
+      if (!success || !Array.isArray(data)) throw new Error(errorMessage);
+      return data;
     },
+    select: buildPermissionTree,
   });
-
-  const permissionItems = permissions ?? EMPTY_PERMISSIONS;
-  const rolePermissionItems = rolePermissions ?? EMPTY_ROLE_PERMISSIONS;
-
-  const treeData = useMemo<TreeDataNode[]>(() => {
-    const map = new Map<string, TreeDataNode & { children: TreeDataNode[] }>();
-    const roots: TreeDataNode[] = [];
-
-    permissionItems.forEach((permission) => {
-      const option = permissionTypeValueEnum[permission.type];
-
-      map.set(permission.id, {
-        title: permission.name,
-        key: permission.id,
-        icon: option?.icon,
-        children: [],
-      });
-    });
-
-    permissionItems.forEach((permission) => {
-      const node = map.get(permission.id);
-
-      if (!node) {
-        return;
-      }
-
-      if (permission.parentId && map.has(permission.parentId)) {
-        map.get(permission.parentId)?.children.push(node);
-        return;
-      }
-
-      roots.push(node);
-    });
-
-    return roots;
-  }, [permissionItems]);
-
-  useEffect(() => {
-    if (!open) {
-      setCheckedKeys([]);
-      setExpandedKeys([]);
-      return;
-    }
-
-    setExpandedKeys(permissionItems.map((permission) => permission.id));
-    setCheckedKeys(
-      rolePermissionItems.map((permission) => permission.permissionId),
-    );
-  }, [open, permissionItems, rolePermissionItems]);
-
-  const getParentIds = useCallback(
-    (id: string) => {
-      const parents: string[] = [];
-      let current = permissionItems.find((permission) => permission.id === id);
-
-      while (current?.parentId) {
-        parents.push(current.parentId);
-        current = permissionItems.find(
-          (permission) => permission.id === current?.parentId,
-        );
-      }
-
-      return parents;
-    },
-    [permissionItems],
-  );
-
-  const getChildIds = useCallback(
-    (id: string) => {
-      const children: string[] = [];
-      const stack = [id];
-
-      while (stack.length) {
-        const current = stack.pop();
-
-        if (!current) {
-          continue;
-        }
-
-        children.push(current);
-        permissionItems
-          .filter((permission) => permission.parentId === current)
-          .forEach((permission) => {
-            stack.push(permission.id);
-          });
-      }
-
-      return children;
-    },
-    [permissionItems],
-  );
-
-  const handleCheck: TreeProps['onCheck'] = useCallback(
-    (checked, info) => {
-      let next = Array.isArray(checked) ? [...checked] : [...checked.checked];
-      const nodeId = String(info.node.key);
-
-      if (info.checked) {
-        next = Array.from(new Set([...next, nodeId, ...getParentIds(nodeId)]));
-      } else {
-        const childIds = getChildIds(nodeId);
-        next = next.filter((key) => !childIds.includes(String(key)));
-      }
-
-      setCheckedKeys(next);
-    },
-    [getChildIds, getParentIds],
-  );
-
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      if (!role?.id) {
-        return { success: false } as API.ApiResult;
-      }
-
-      return assignRolePermissions(
+  const assigned = useQuery({
+    queryKey: ['roles', role.id, 'permissions', sessionId],
+    staleTime: 'static',
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }): Promise<string[]> => {
+      const { success, data, errorMessage } = await getRolePermissions(
         { id: role.id },
-        checkedKeys.map((key) => String(key)),
+        { signal },
       );
+      if (!success || !Array.isArray(data)) throw new Error(errorMessage);
+      return data.map((item: API.RolePermissionDto) => item.permissionId);
     },
   });
+  const save = useMutation({
+    mutationFn: (ids: string[]) => assignRolePermissions({ id: role.id }, ids),
+  });
+  const tree = catalog.data;
+  const initial = assigned.data ?? [];
+  const checked = draft ?? initial;
+  const selected = new Set(checked);
+  const error = catalog.error ?? assigned.error;
+  const loading = catalog.isFetching || assigned.isFetching;
+  const conflict = !!tree && checked.some((id) => !tree.has(id));
+  const ready = !!tree && assigned.isSuccess && !loading && !error && !conflict;
+  const changed =
+    initial.length !== selected.size || initial.some((id) => !selected.has(id));
+  const hasPermissions = checked.length > 0;
+  const canSubmit = ready && changed && hasPermissions && !save.isPending;
+  function retry() {
+    if (conflict) {
+      setDraft(undefined);
+    }
+    if (catalog.isError || conflict) void catalog.refetch();
+    if (assigned.isError || conflict) void assigned.refetch();
+  }
 
   return (
     <>
       {contextHolder}
       <DrawerForm
-        title={
-          <Space>
-            <FormattedMessage id="role.action.assignPermissions" />
-          </Space>
-        }
+        open
         width={560}
-        open={open}
-        onOpenChange={onOpenChange}
+        style={{ height: '100%' }}
+        title={
+          <Flex align="center" gap="small">
+            <FormattedMessage id="role.action.assignPermissions" />
+            <Tag
+              color="blue"
+              variant="filled"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                height: token.controlHeightSM,
+                fontWeight: 400,
+              }}
+            >
+              {role.name}
+            </Tag>
+          </Flex>
+        }
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
         onFinish={async () => {
-          const result = await saveMutation.mutateAsync();
-
-          if (!assignMessage(result)) {
-            return false;
-          }
-          queryClient.invalidateQueries({ queryKey: ['roles'] });
-          onSuccess?.();
+          if (!canSubmit) return false;
+          if (!assignMessage(await save.mutateAsync(checked))) return false;
+          onSuccess();
           return true;
         }}
         submitter={{
-          submitButtonProps: {
-            loading: saveMutation.isPending,
+          searchConfig: {
+            submitText: <FormattedMessage id="common.button.save" />,
           },
+          submitButtonProps: { disabled: !canSubmit, loading: save.isPending },
         }}
         drawerProps={{
           destroyOnHidden: true,
-          maskClosable: false,
+          mask: { closable: false },
+          styles: { body: { padding: sm ? token.paddingLG : token.padding } },
         }}
       >
-        <Space
-          orientation="vertical"
-          size={token.marginSM}
-          style={{ width: '100%' }}
-        >
-          <Space>
-            <Button
-              onClick={() =>
-                setExpandedKeys(
-                  expandedKeys.length
-                    ? []
-                    : permissionItems.map((item) => item.id),
-                )
-              }
-            >
-              {expandedKeys.length ? (
-                <FormattedMessage id="role.toolbar.collapseAll" />
-              ) : (
-                <FormattedMessage id="role.toolbar.expandAll" />
-              )}
-            </Button>
-            <Button
-              onClick={() =>
-                setCheckedKeys(
-                  checkedKeys.length === permissionItems.length
-                    ? []
-                    : permissionItems.map((item) => item.id),
-                )
-              }
-            >
-              {checkedKeys.length === permissionItems.length ? (
-                <FormattedMessage id="role.toolbar.unselectAll" />
-              ) : (
-                <FormattedMessage id="role.toolbar.selectAll" />
-              )}
-            </Button>
-            <Text type="secondary">
-              <FormattedMessage
-                id="role.toolbar.selectedCount"
-                values={{
-                  selected: checkedKeys.length,
-                  total: permissionItems.length,
-                }}
-              />
-            </Text>
-          </Space>
-
-          <div
-            style={{
-              width: '100%',
-              padding: token.padding,
-              border: `1px solid ${token.colorBorderSecondary}`,
-              borderRadius: token.borderRadius,
-            }}
-          >
-            <Tree
-              style={{
-                maxHeight: 'calc(100vh - 270px)',
-                overflow: 'auto',
-              }}
-              checkable
-              checkStrictly
-              showIcon
-              showLine
-              treeData={treeData}
-              checkedKeys={checkedKeys}
-              expandedKeys={expandedKeys}
-              onCheck={handleCheck}
-              onExpand={(keys) => setExpandedKeys([...keys])}
+        {!ready ? (
+          <RoleLoadState
+            error={error}
+            loading={loading}
+            conflict={conflict}
+            onRetry={retry}
+          />
+        ) : (
+          <Flex vertical gap={token.marginSM} style={{ height: '100%' }}>
+            <PermissionTree
+              tree={tree}
+              checked={checked}
+              disabled={save.isPending}
+              onChange={setDraft}
             />
-          </div>
-
-          <Text type="secondary">
-            <FormattedMessage id="role.assignPermissions.helpText" />
-          </Text>
-        </Space>
+            <Divider style={{ margin: 0 }} />
+            <Typography.Text
+              type={hasPermissions ? 'secondary' : 'danger'}
+              aria-live="polite"
+            >
+              {hasPermissions ? (
+                <InfoCircleOutlined />
+              ) : (
+                <ExclamationCircleOutlined />
+              )}{' '}
+              <FormattedMessage
+                id={
+                  hasPermissions
+                    ? 'role.assignPermissions.helpText'
+                    : 'role.assignPermissions.required'
+                }
+              />
+            </Typography.Text>
+          </Flex>
+        )}
       </DrawerForm>
     </>
   );
-};
-
-export default AssignPermissionsForm;
+}

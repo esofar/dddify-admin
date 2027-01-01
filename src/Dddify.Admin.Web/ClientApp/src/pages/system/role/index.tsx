@@ -200,13 +200,9 @@ const RolePage: FC = () => {
         )}
       {access.has(ROLE_PERMISSIONS.assignPermissions) && assigningRole && (
         <AssignPermissionsForm
-          open
+          key={assigningRole.id}
           role={assigningRole}
-          onOpenChange={(open) => {
-            if (!open) {
-              setAssigningRole(undefined);
-            }
-          }}
+          onClose={() => setAssigningRole(undefined)}
           onSuccess={reloadTable}
         />
       )}
