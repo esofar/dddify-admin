@@ -102,7 +102,7 @@ export default {
   'role.assignPermissions.empty': '未找到匹配的权限',
   'role.assignPermissions.helpText': '保存后，拥有该角色的用户刷新页面即可同步权限。',
   'role.confirm.delete.title': '确认删除该角色？',
-  'role.confirm.delete.description': '删除后该角色将被移除。已关联用户的角色不可删除。',
+  'role.confirm.delete.description': '删除后不可恢复。',
   'role.toolbar.expandAll': '展开全部',
   'role.toolbar.collapseAll': '收起全部',
   'role.toolbar.selectAll': '全选',
@@ -110,6 +110,7 @@ export default {
   'role.tag.preset': '内置',
   'role.tag.default': '默认',
   'role.tooltip.builtIn.delete': '系统内置角色不可删除',
+  'role.tooltip.assignedUsers.delete': '请先解除已关联用户',
 
   'permission.label.index': '序号',
   'permission.label.name': '权限名称',

@@ -112,8 +112,7 @@ export default {
   'role.assignPermissions.empty': 'No matching permissions',
   'role.assignPermissions.helpText': 'After you save, users with this role can refresh the page to sync their permissions.',
   'role.confirm.delete.title': 'Delete this role?',
-  'role.confirm.delete.description':
-    'After deletion, this role will be removed. Roles associated with users cannot be deleted.',
+  'role.confirm.delete.description': 'This action cannot be undone.',
   'role.toolbar.expandAll': 'Expand All',
   'role.toolbar.collapseAll': 'Collapse All',
   'role.toolbar.selectAll': 'Select All',
@@ -121,6 +120,7 @@ export default {
   'role.tag.preset': 'Built-in',
   'role.tag.default': 'Default',
   'role.tooltip.builtIn.delete': 'Built-in roles cannot be deleted.',
+  'role.tooltip.assignedUsers.delete': 'Unassign this role from all users first.',
 
   'permission.label.index': 'No.',
   'permission.label.name': 'Permission Name',

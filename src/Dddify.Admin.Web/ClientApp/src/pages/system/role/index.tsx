@@ -140,9 +140,15 @@ const RolePage: FC = () => {
                 label: <FormattedMessage id="common.button.delete" />,
                 onClick: () => handleDelete(record),
                 danger: true,
-                disabled: record.isPreset,
+                disabled: record.isPreset || record.assignedUserCount > 0,
                 disabledReason: (
-                  <FormattedMessage id="role.tooltip.builtIn.delete" />
+                  <FormattedMessage
+                    id={
+                      record.isPreset
+                        ? 'role.tooltip.builtIn.delete'
+                        : 'role.tooltip.assignedUsers.delete'
+                    }
+                  />
                 ),
               },
             ]}
