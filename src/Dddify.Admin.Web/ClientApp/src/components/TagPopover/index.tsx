@@ -1,125 +1,120 @@
-import React from 'react';
-import { Space, Tag, Popover } from 'antd';
+import {
+  Flex,
+  Popover,
+  type PopoverProps,
+  Tag,
+  type TagProps,
+  theme,
+} from 'antd';
+import type { Key, ReactNode } from 'react';
 
-interface TagPopoverItem {
-  key?: React.Key;
-  label?: React.ReactNode;
-  color?: string;
-  raw?: any;
-}
+export type TagPopoverItem = {
+  /** 标签唯一标识。 */
+  key: Key;
+  /** 标签内容。 */
+  label: ReactNode;
+  /** 覆盖组件的默认标签颜色。 */
+  color?: TagProps['color'];
+};
 
-export interface TagPopoverProps {
-  /**
-   * 要展示的标签项数组
-   */
-  items: TagPopoverItem[];
-  /**
-   * 页面上最多可见的标签数量，超出部分将收起到 Popover 中
-   * @default 3
-   */
+/** 仅允许值类型匹配的字段名。 */
+type FieldOfType<T, V> = {
+  [K in keyof T]-?: T[K] extends V ? K : never;
+}[keyof T];
+
+export type TagPopoverFieldNames<T> = {
+  key: FieldOfType<T, Key>;
+  label: FieldOfType<T, ReactNode>;
+  color?: FieldOfType<T, TagProps['color']>;
+};
+
+export type TagPopoverProps<T = TagPopoverItem> = {
+  /** 默认展示 3 个，设为 0 时全部收起。 */
   maxVisible?: number;
-  /**
-   * 触发 Popover 的方式
-   * @default 'hover'
-   */
-  trigger?: 'hover' | 'click';
-  /**
-   * Popover 弹出的位置
-   * @default 'topLeft'
-   */
-  placement?: any;
-  /**
-   * 应用于每个可见标签的自定义样式
-   */
-  tagStyle?: React.CSSProperties;
-  /**
-   * Popover 内容区域的最大宽度
-   * @default 260
-   */
-  popoverWidth?: number;
-  /**
-   * Popover 中是否显示全部标签（而不是仅显示隐藏部分）
-   * @default true
-   */
+  /** 默认标签颜色。 */
+  color?: TagProps['color'];
+  /** 弹层默认只展示收起的标签，设为 true 时展示全部。 */
   showAllInPopover?: boolean;
-  /**
-   * “更多”标签的颜色
-   * @default 'blue'
-   */
-  moreTagColor?: string;
-}
+  /** 自定义弹层位置、触发方式和样式。 */
+  popoverProps?: Omit<PopoverProps, 'content' | 'children'>;
+} & (
+  | { items: readonly TagPopoverItem[]; fieldNames?: never }
+  | {
+      /** 按展示顺序排列的业务数据。 */
+      items: readonly T[];
+      /** 指定标签标识、内容和可选颜色对应的字段名。 */
+      fieldNames: TagPopoverFieldNames<T>;
+    }
+);
 
-const TagPopover: React.FC<TagPopoverProps> = ({
-  items,
+/** 超出展示数量的标签通过 +N 展开。 */
+export default function TagPopover<T = TagPopoverItem>({
+  items: source,
+  fieldNames,
   maxVisible = 3,
-  trigger = 'hover',
-  placement = 'topLeft',
-  tagStyle,
-  popoverWidth = 260,
-  showAllInPopover = true,
-  moreTagColor = 'blue',
-}) => {
-  if (!items?.length) return null;
+  color,
+  showAllInPopover = false,
+  popoverProps,
+}: TagPopoverProps<T>) {
+  const { token } = theme.useToken();
+  if (!source.length) return null;
 
-  if (items.length <= maxVisible) {
-    return (
-      <Space size={4} wrap>
-        {items.map((it) => (
-          <Tag
-            key={it.key}
-            color={it.color || 'default'}
-            variant="filled"
-            style={{ marginInlineEnd: 0, ...tagStyle }}
-          >
-            {it.label}
-          </Tag>
-        ))}
-      </Space>
-    );
-  }
+  const items = fieldNames
+    ? source.map(
+        (item): TagPopoverItem => ({
+          key: item[fieldNames.key] as Key,
+          label: item[fieldNames.label] as ReactNode,
+          color:
+            fieldNames.color === undefined
+              ? undefined
+              : (item[fieldNames.color] as TagProps['color']),
+        }),
+      )
+    : source;
+  const limit = Math.max(0, Math.floor(maxVisible));
+  const visible = items.slice(0, limit);
+  const hidden = items.slice(limit);
 
-  const visible = items.slice(0, maxVisible);
-  const hidden = items.slice(maxVisible);
-  const popList = showAllInPopover ? items : hidden;
-
-  const content = (
-    <Space size={[4, 4]} wrap style={{ maxWidth: popoverWidth }}>
-      {popList.map((it) => (
-        <Tag key={it.key} color={it.color || 'default'} variant="filled" style={{ margin: 0 }}>
-          {it.label}
-        </Tag>
-      ))}
-    </Space>
+  const renderTag = (item: TagPopoverItem) => (
+    <Tag
+      key={item.key}
+      color={item.color ?? color}
+      variant="filled"
+      style={{ marginInlineEnd: 0 }}
+    >
+      {item.label}
+    </Tag>
   );
 
   return (
-    <Space size={4} wrap>
-      {visible.map((it) => (
-        <Tag
-          key={it.key}
-          color={it.color || 'default'}
-          variant="filled"
-          style={{ marginInlineEnd: 0, ...tagStyle }}
+    <Flex gap={token.marginXXS} wrap align="center">
+      {visible.map(renderTag)}
+      {hidden.length > 0 && (
+        <Popover
+          placement="topLeft"
+          trigger={['hover', 'focus']}
+          styles={{ content: { maxWidth: 260 } }}
+          {...popoverProps}
+          content={
+            <Flex gap={token.marginXXS} wrap>
+              {(showAllInPopover ? items : hidden).map(renderTag)}
+            </Flex>
+          }
         >
-          {it.label}
-        </Tag>
-      ))}
-      <Popover
-        trigger={trigger}
-        placement={placement}
-        style={{ padding: 8, maxWidth: popoverWidth }}
-        content={content}
-      >
-        <Tag
-          color={moreTagColor}
-          variant="filled"
-          style={{ cursor: 'pointer', marginInlineEnd: 0 }}
-        >
-          +{hidden.length}
-        </Tag>
-      </Popover>
-    </Space>
+          <Tag
+            variant="filled"
+            tabIndex={0}
+            style={{
+              cursor: 'pointer',
+              marginInlineEnd: 0,
+              color: token.colorTextSecondary,
+              backgroundColor: token.colorFillSecondary,
+            }}
+          >
+            +{hidden.length}
+          </Tag>
+        </Popover>
+      )}
+    </Flex>
   );
-};
-
-export default TagPopover;
+}

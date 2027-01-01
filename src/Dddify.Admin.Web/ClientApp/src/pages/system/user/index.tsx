@@ -269,12 +269,9 @@ const UserPage: FC = () => {
 
           return (
             <TagPopover
-              items={roles.map((role) => ({
-                key: role.roleId,
-                label: role.roleName,
-                color: 'geekblue',
-              }))}
-              showAllInPopover={false}
+              maxVisible={2}
+              items={roles}
+              fieldNames={{ key: 'roleId', label: 'roleName' }}
             />
           );
         },
