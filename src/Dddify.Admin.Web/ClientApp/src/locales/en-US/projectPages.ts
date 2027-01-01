@@ -67,6 +67,7 @@ export default {
   'user.action.update': 'Update User',
   'user.action.disableAccount': 'Disable Account',
   'user.action.enableAccount': 'Enable Account',
+  'user.form.loadFailed': 'Unable to load user details. Please try again.',
   'user.form.basicInfo': 'Basic information',
   'user.form.passwordSetup': 'Password setup',
   'user.action.assignRoles': 'Assign Roles',

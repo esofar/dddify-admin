@@ -54,6 +54,7 @@ const UserPage: FC = () => {
     disableMessage,
   } = useActionMessage();
   const [modalApi, modalContextHolder] = Modal.useModal();
+  const [userForm, setUserForm] = useState<{ userId?: string }>();
   const [assigningUser, setAssigningUser] = useState<API.UserListDto>();
 
   const { data: departments = [] } = useQuery({
@@ -288,18 +289,9 @@ const UserPage: FC = () => {
               {
                 key: 'update',
                 permission: USER_PERMISSIONS.update,
-                render: (
-                  <UserForm
-                    trigger={
-                      <Button type="link" size="small" icon={<EditOutlined />}>
-                        <FormattedMessage id="common.button.update" />
-                      </Button>
-                    }
-                    user={record}
-                    departments={departments}
-                    onSuccess={reloadTable}
-                  />
-                ),
+                icon: <EditOutlined />,
+                label: <FormattedMessage id="common.button.update" />,
+                onClick: () => setUserForm({ userId: record.id }),
               },
               {
                 key: 'assignRoles',
@@ -361,7 +353,6 @@ const UserPage: FC = () => {
       handleDisable,
       handleDelete,
       handleResetPassword,
-      reloadTable,
       roleValueEnum,
     ],
   );
@@ -389,19 +380,29 @@ const UserPage: FC = () => {
         headerTitle={
           <Space>
             {access.has(USER_PERMISSIONS.create) && (
-              <UserForm
-                trigger={
-                  <Button type="primary" icon={<PlusOutlined />}>
-                    <FormattedMessage id="common.button.create" />
-                  </Button>
-                }
-                departments={departments}
-                onSuccess={reloadTable}
-              />
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setUserForm({})}
+              >
+                <FormattedMessage id="common.button.create" />
+              </Button>
             )}
           </Space>
         }
       />
+      {userForm &&
+        access.has(
+          userForm.userId ? USER_PERMISSIONS.update : USER_PERMISSIONS.create,
+        ) && (
+          <UserForm
+            key={userForm.userId ?? 'create'}
+            userId={userForm.userId}
+            departments={departments}
+            onClose={() => setUserForm(undefined)}
+            onSuccess={reloadTable}
+          />
+        )}
       {access.has(USER_PERMISSIONS.assignRoles) && assigningUser && (
         <AssignRolesForm
           key={assigningUser.id}

@@ -61,6 +61,7 @@ export default {
   'user.action.update': '修改用户',
   'user.action.disableAccount': '禁用账号',
   'user.action.enableAccount': '启用账号',
+  'user.form.loadFailed': '无法加载用户信息，请重试。',
   'user.form.basicInfo': '基本信息',
   'user.form.passwordSetup': '密码设置',
   'user.action.assignRoles': '分配角色',
