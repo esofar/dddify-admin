@@ -27,6 +27,8 @@ export default {
   'common.button.search': 'Search',
   'common.button.reset': 'Reset',
   'common.button.confirm': 'Confirm',
+  'common.button.save': 'Save',
+  'common.button.retry': 'Retry',
   'common.button.cancel': 'Cancel',
   'common.button.disable': 'Disable',
   'common.button.enable': 'Enable',

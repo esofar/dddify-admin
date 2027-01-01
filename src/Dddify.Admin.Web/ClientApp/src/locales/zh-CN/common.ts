@@ -27,6 +27,8 @@ export default {
   'common.button.search': '查询',
   'common.button.reset': '重置',
   'common.button.confirm': '确定',
+  'common.button.save': '保存',
+  'common.button.retry': '重试',
   'common.button.cancel': '取消',
   'common.button.disable': '禁用',
   'common.button.enable': '启用',

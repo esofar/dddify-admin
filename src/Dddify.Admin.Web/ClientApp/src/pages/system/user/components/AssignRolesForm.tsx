@@ -1,170 +1,204 @@
+import {
+  ExclamationCircleOutlined,
+  InfoCircleOutlined,
+} from '@ant-design/icons';
 import { ModalForm } from '@ant-design/pro-components';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from '@umijs/max';
-import type { TransferProps } from 'antd';
-import { Space, Transfer, Typography } from 'antd';
-import type { FC, Key, ReactElement } from 'react';
-import { useCallback, useState } from 'react';
+import {
+  Alert,
+  Button,
+  Flex,
+  Spin,
+  Tag,
+  Transfer,
+  Typography,
+  theme,
+} from 'antd';
+import { useState } from 'react';
 import { useActionMessage } from '@/hooks/useActionMessage';
-import { getAllRoles } from '@/services/v1/role';
 import { assignUserRoles, getUserRoles } from '@/services/v1/user';
+import { allRolesQueryOptions } from '../../role/queries';
 
 const { Text } = Typography;
 
 type AssignRolesFormProps = {
-  trigger?: ReactElement;
-  user: API.UserListDto;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  onSuccess?: () => void;
+  user: Pick<API.UserListDto, 'id' | 'name'>;
+  onClose: () => void;
+  /** 保存成功后由父页面刷新列表和用户缓存。 */
+  onSuccess: () => void;
 };
 
-const AssignRolesForm: FC<AssignRolesFormProps> = ({
-  trigger,
+export default function AssignRolesForm({
   user,
-  open,
-  onOpenChange,
+  onClose,
   onSuccess,
-}) => {
+}: AssignRolesFormProps) {
   const intl = useIntl();
-  const queryClient = useQueryClient();
-  const { messageApi, contextHolder, assignMessage } = useActionMessage();
-  const [innerOpen, setInnerOpen] = useState(false);
-  const [roles, setRoles] = useState<API.RoleListDto[]>([]);
-  const [targetKeys, setTargetKeys] = useState<Key[]>([]);
-  const [selectedKeys, setSelectedKeys] = useState<Key[]>([]);
-  const mergedOpen = open ?? innerOpen;
-  const saveMutation = useMutation({
-    mutationFn: (roleIds: string[]) =>
-      assignUserRoles({ id: user.id }, roleIds),
+  const { token } = theme.useToken();
+  const { contextHolder, assignMessage } = useActionMessage();
+  const [draftRoleIds, setDraftRoleIds] = useState<string[]>();
+
+  const rolesQuery = useQuery(allRolesQueryOptions);
+  const assignedQuery = useQuery({
+    queryKey: ['users', user.id, 'roles'],
+    // 每次打开都读取最新分配，编辑期间不随窗口聚焦刷新。
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<string[]> => {
+      const { success, data, errorMessage } = await getUserRoles({
+        id: user.id,
+      });
+      if (!success || !Array.isArray(data)) throw new Error(errorMessage);
+      return data.map((role: API.UserRoleDto) => role.roleId);
+    },
   });
 
-  const loadRoles = useCallback(async () => {
-    const [allRolesResult, userRolesResult] = await Promise.all([
-      getAllRoles(),
-      getUserRoles({ id: user.id }),
-    ]);
+  const saveMutation = useMutation({
+    mutationFn: (ids: string[]) => assignUserRoles({ id: user.id }, ids),
+  });
 
-    if (!allRolesResult.success || !allRolesResult.data) {
-      messageApi.error(allRolesResult.errorMessage);
-      return;
-    }
+  const roles = rolesQuery.data ?? [];
+  const initialIds = assignedQuery.data ?? [];
+  const targetKeys = draftRoleIds ?? initialIds;
+  const hasRoles = targetKeys.length > 0;
+  const selected = new Set(targetKeys);
+  // 保留角色列表顺序，避免提交失效的角色 ID。
+  const roleIds = roles
+    .filter((role) => selected.has(role.id))
+    .map((role) => role.id);
+  const loading = rolesQuery.isFetching || assignedQuery.isFetching;
+  const error = rolesQuery.error ?? assignedQuery.error;
+  const conflict = roleIds.length !== selected.size;
+  const changed =
+    initialIds.length !== selected.size ||
+    initialIds.some((id) => !selected.has(id));
+  const canSubmit =
+    rolesQuery.isSuccess &&
+    assignedQuery.isSuccess &&
+    !loading &&
+    !conflict &&
+    roleIds.length > 0 &&
+    changed &&
+    !saveMutation.isPending;
 
-    if (!userRolesResult.success || !userRolesResult.data) {
-      messageApi.error(userRolesResult.errorMessage);
-      return;
-    }
-
-    const userRoles = userRolesResult.data as API.UserRoleDto[];
-
-    setRoles(allRolesResult.data);
-    setTargetKeys(userRoles.map((role) => role.roleId));
-  }, [messageApi, user.id]);
-
-  const handleOpenChange = useCallback(
-    async (nextOpen: boolean) => {
-      if (open === undefined) {
-        setInnerOpen(nextOpen);
-      }
-
-      onOpenChange?.(nextOpen);
-
-      if (!nextOpen) {
-        setRoles([]);
-        setTargetKeys([]);
-        setSelectedKeys([]);
-        return;
-      }
-
-      await loadRoles();
-    },
-    [loadRoles, onOpenChange, open],
-  );
-
-  const handleChange: TransferProps<API.RoleListDto>['onChange'] = (
-    nextTargetKeys,
-  ) => {
-    setTargetKeys(nextTargetKeys);
-  };
-
-  const handleSelectChange: TransferProps<API.RoleListDto>['onSelectChange'] = (
-    sourceSelectedKeys,
-    targetSelectedKeys,
-  ) => {
-    setSelectedKeys([...sourceSelectedKeys, ...targetSelectedKeys]);
+  const retry = () => {
+    if (conflict) setDraftRoleIds(undefined);
+    void rolesQuery.refetch();
+    void assignedQuery.refetch();
   };
 
   return (
     <>
       {contextHolder}
       <ModalForm
-        title={<FormattedMessage id="user.action.assignRoles" />}
-        trigger={trigger}
-        width={580}
-        autoComplete="off"
-        open={mergedOpen}
-        onOpenChange={handleOpenChange}
-        onFinish={async () => {
-          const roleIds = roles
-            .filter((role) => targetKeys.includes(role.id))
-            .map((role) => role.id);
-
-          const result = await saveMutation.mutateAsync(roleIds);
-
-          if (!assignMessage(result)) {
-            return false;
-          }
-
-          queryClient.invalidateQueries({ queryKey: ['users'] });
-          onSuccess?.();
-          return true;
+        open
+        width={640}
+        title={
+          <Flex align="center" gap="small">
+            <FormattedMessage id="user.action.assignRoles" />
+            <Tag
+              color="blue"
+              variant="filled"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                height: token.controlHeightSM,
+                fontWeight: 400,
+              }}
+            >
+              {user.name}
+            </Tag>
+          </Flex>
+        }
+        onOpenChange={(open) => {
+          if (!open) onClose();
         }}
         modalProps={{
-          destroyOnHidden: true,
-          maskClosable: false,
-          okButtonProps: {
+          mask: { closable: false },
+          okText: intl.formatMessage({ id: 'common.button.save' }),
+        }}
+        submitter={{
+          submitButtonProps: {
+            disabled: !canSubmit,
             loading: saveMutation.isPending,
           },
         }}
+        onFinish={async () => {
+          if (!canSubmit) return false;
+          const result = await saveMutation.mutateAsync(roleIds);
+          if (!assignMessage(result)) return false;
+          onSuccess();
+          return true;
+        }}
       >
-        <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-          <Transfer<API.RoleListDto>
-            style={{
-              marginTop: 5,
-            }}
-            dataSource={roles}
-            titles={[
-              <FormattedMessage key="source" id="user.assignRoles.source" />,
-              <FormattedMessage key="target" id="user.assignRoles.assigned" />,
-            ]}
-            targetKeys={targetKeys}
-            selectedKeys={selectedKeys}
-            onChange={handleChange}
-            onSelectChange={handleSelectChange}
-            rowKey={(item) => item.id}
-            render={(item) => item.name}
-            oneWay
-            showSearch
-            locale={{
-              searchPlaceholder: intl.formatMessage({
-                id: 'user.assignRoles.searchPlaceholder',
-              }),
-            }}
-            styles={{
-              section: {
-                width: 250,
-                height: 360,
-              },
-            }}
+        {loading ||
+        (!error && (rolesQuery.isPending || assignedQuery.isPending)) ? (
+          <Flex align="center" justify="center" style={{ height: 320 }}>
+            <Spin />
+          </Flex>
+        ) : error || conflict ? (
+          <Alert
+            type="error"
+            showIcon
+            title={
+              <FormattedMessage
+                id={
+                  error
+                    ? 'user.assignRoles.loadFailed'
+                    : 'user.assignRoles.conflict'
+                }
+              />
+            }
+            description={error?.message}
+            action={
+              <Button size="small" onClick={retry}>
+                <FormattedMessage id="common.button.retry" />
+              </Button>
+            }
           />
-
-          <Text type="secondary">
-            <FormattedMessage id="user.assignRoles.helpText" />
-          </Text>
-        </Space>
+        ) : (
+          <Flex vertical gap={token.marginSM}>
+            <Transfer<API.RoleListDto>
+              dataSource={roles}
+              titles={[
+                <FormattedMessage key="source" id="user.assignRoles.source" />,
+                <FormattedMessage
+                  key="target"
+                  id="user.assignRoles.assigned"
+                />,
+              ]}
+              targetKeys={targetKeys}
+              onChange={(keys) => setDraftRoleIds(keys.map(String))}
+              rowKey={(role) => role.id}
+              render={(role) => role.name}
+              oneWay
+              showSearch
+              disabled={saveMutation.isPending}
+              locale={{
+                searchPlaceholder: intl.formatMessage({
+                  id: 'user.assignRoles.searchPlaceholder',
+                }),
+              }}
+              styles={{ section: { flex: 1, minWidth: 0, height: 320 } }}
+            />
+            <Text type={hasRoles ? 'secondary' : 'danger'} aria-live="polite">
+              {hasRoles ? (
+                <InfoCircleOutlined />
+              ) : (
+                <ExclamationCircleOutlined />
+              )}{' '}
+              <FormattedMessage
+                id={
+                  hasRoles
+                    ? 'user.assignRoles.helpText'
+                    : 'user.assignRoles.required'
+                }
+              />
+            </Text>
+          </Flex>
+        )}
       </ModalForm>
     </>
   );
-};
-
-export default AssignRolesForm;
+}

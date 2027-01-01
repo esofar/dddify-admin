@@ -19,7 +19,6 @@ import RowActions from '@/components/business/RowActions';
 import TagPopover from '@/components/TagPopover';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import { getAllDepartments } from '@/services/v1/department';
-import { getAllRoles } from '@/services/v1/role';
 import {
   deleteUser,
   disableUser,
@@ -27,6 +26,7 @@ import {
   resetUserPassword,
   searchUsers,
 } from '@/services/v1/user';
+import { allRolesQueryOptions } from '../role/queries';
 import AssignRolesForm from './components/AssignRolesForm';
 import UserForm from './components/UserForm';
 import {
@@ -70,16 +70,8 @@ const UserPage: FC = () => {
   });
 
   const { data: roleValueEnum = {} } = useQuery({
-    queryKey: ['users', 'roles', 'all'],
-    queryFn: async () => {
-      const { success, data, errorMessage } = await getAllRoles();
-
-      if (!success) {
-        throw new Error(errorMessage);
-      }
-
-      return toRoleValueEnum(data);
-    },
+    ...allRolesQueryOptions,
+    select: toRoleValueEnum,
   });
 
   const reloadTable = useCallback(() => {
@@ -412,13 +404,9 @@ const UserPage: FC = () => {
       />
       {access.has(USER_PERMISSIONS.assignRoles) && assigningUser && (
         <AssignRolesForm
-          open
+          key={assigningUser.id}
           user={assigningUser}
-          onOpenChange={(open) => {
-            if (!open) {
-              setAssigningUser(undefined);
-            }
-          }}
+          onClose={() => setAssigningUser(undefined)}
           onSuccess={reloadTable}
         />
       )}
