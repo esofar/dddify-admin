@@ -84,12 +84,13 @@ const UserPage: FC = () => {
     (record: API.UserListDto) => {
       modalApi.confirm({
         title: <FormattedMessage id="user.resetPassword.title" />,
+        okText: <FormattedMessage id="user.action.resetPassword" />,
         content: (
           <Space orientation="vertical" size="small" style={{ width: '100%' }}>
             <Text>
               <FormattedMessage id="user.resetPassword.summary" />
             </Text>
-            <Text type="secondary">{record.email}</Text>
+            <Text strong>{record.email}</Text>
           </Space>
         ),
         okButtonProps: {

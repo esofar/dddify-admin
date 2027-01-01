@@ -82,9 +82,9 @@ export default {
   'user.confirm.enable.title': 'Enable this user?',
   'user.confirm.enable.description':
     'This user will be able to sign in again.',
-  'user.resetPassword.title': 'Reset this user password?',
+  'user.resetPassword.title': 'Reset this user’s password?',
   'user.resetPassword.target': 'Reset the login password for user <strong>{name}</strong>?',
-  'user.resetPassword.summary': 'The system will generate a new random password, invalidate the original password immediately, and send the reset notification to the user email:',
+  'user.resetPassword.summary': 'The current password will stop working immediately. The new password will be sent to the following email address:',
   'user.assignRoles.helpText': 'After you save, the user can refresh the page to sync their permissions.',
   'user.assignRoles.source': 'Assignable Roles',
   'user.assignRoles.assigned': 'Assigned Roles',
