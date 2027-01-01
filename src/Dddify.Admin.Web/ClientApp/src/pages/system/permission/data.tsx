@@ -6,52 +6,48 @@ import {
 import { FormattedMessage } from '@umijs/max';
 import type { ReactNode } from 'react';
 
-export const PERMISSION_TYPE = {
-  Catalog: 'Catalog',
-  Menu: 'Menu',
-  Button: 'Button',
-} as const;
-
+/** 权限管理的操作权限码。 */
 export const PERMISSION_PERMISSIONS = {
   create: 'system:permission:create',
   update: 'system:permission:update',
   delete: 'system:permission:delete',
 } as const;
 
-type PermissionTypeOption = {
-  text: ReactNode;
-  icon: ReactNode;
-  color: string;
-};
-
+/** 权限列表的树节点。 */
 export type PermissionTreeNode = API.PermissionDto & {
   children?: PermissionTreeNode[];
 };
 
+/** 上级权限选择器的节点。 */
 export type PermissionSelectNode = {
   id: string;
   parentId?: string | null;
   name: string;
 };
 
-export const permissionTypeValueEnum: Record<string, PermissionTypeOption> = {
-  [PERMISSION_TYPE.Catalog]: {
+/** 列表和表单共用的权限类型选项。 */
+export const permissionTypeValueEnum: Record<
+  string,
+  { text: ReactNode; icon: ReactNode; color: string }
+> = {
+  Catalog: {
     text: <FormattedMessage id="permission.type.catalog" />,
     icon: <AppstoreOutlined />,
     color: 'purple',
   },
-  [PERMISSION_TYPE.Menu]: {
+  Menu: {
     text: <FormattedMessage id="permission.type.menu" />,
     icon: <BarsOutlined />,
     color: 'blue',
   },
-  [PERMISSION_TYPE.Button]: {
+  Button: {
     text: <FormattedMessage id="permission.type.button" />,
     icon: <ControlOutlined />,
     color: 'green',
   },
 };
 
+/** 按上级权限 ID 组装权限树。 */
 export function buildPermissionTree(
   permissions: API.PermissionDto[],
 ): PermissionTreeNode[] {
@@ -86,6 +82,7 @@ export function buildPermissionTree(
   return roots;
 }
 
+/** 转换为上级权限选项。 */
 export function toPermissionSelectNodes(
   permissions: API.PermissionDto[],
 ): PermissionSelectNode[] {

@@ -1,3 +1,4 @@
+/** 角色管理权限码。 */
 export const ROLE_PERMISSIONS = {
   create: 'system:role:create',
   update: 'system:role:update',

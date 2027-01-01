@@ -1,15 +1,18 @@
 import { FormattedMessage } from '@umijs/max';
 
+/** 部门管理权限码。 */
 export const DEPARTMENT_PERMISSIONS = {
   create: 'system:department:create',
   update: 'system:department:update',
   delete: 'system:department:delete',
 } as const;
 
+/** 部门列表的树节点。 */
 export type DepartmentTreeNode = API.DepartmentListDto & {
   children?: DepartmentTreeNode[];
 };
 
+/** 部门选择器的节点。 */
 export type DepartmentSelectNode = {
   id: string;
   parentId?: string | null;
@@ -17,6 +20,7 @@ export type DepartmentSelectNode = {
   disabled?: boolean;
 };
 
+/** 部门启用状态及徽标样式。 */
 export const departmentStatusValueEnum = {
   true: {
     text: (
@@ -32,6 +36,7 @@ export const departmentStatusValueEnum = {
   },
 } as const;
 
+/** 按父部门 ID 组装部门树。 */
 export function buildDepartmentTree(
   departments: API.DepartmentListDto[],
 ): DepartmentTreeNode[] {
@@ -66,6 +71,7 @@ export function buildDepartmentTree(
   return roots;
 }
 
+/** 转换部门选项，停用的部门不可选。 */
 export function toDepartmentSelectNodes(
   departments: API.DepartmentListDto[],
 ): DepartmentSelectNode[] {
@@ -77,18 +83,13 @@ export function toDepartmentSelectNodes(
   }));
 }
 
+/** 按字典项值生成部门类型选项，保留标签颜色。 */
 export function toDepartmentTypeValueEnum(
   items: API.LookupActiveItemDto[],
 ): Record<string, { text: string; color?: string }> {
-  return items.reduce<Record<string, { text: string; color?: string }>>(
-    (valueEnum, item) => {
-      valueEnum[item.value] = {
-        text: item.label,
-        color: item.color,
-      };
-
-      return valueEnum;
-    },
-    {},
+  return Object.fromEntries(
+    items.map(
+      ({ value, label, color }) => [value, { text: label, color }] as const,
+    ),
   );
 }

@@ -2,16 +2,13 @@ import { ManOutlined, WomanOutlined } from '@ant-design/icons';
 import { FormattedMessage } from '@umijs/max';
 import type { ReactNode } from 'react';
 
-export const USER_GENDER = {
-  Male: 'Male',
-  Female: 'Female',
-} as const;
-
+/** 用户状态，用于展示和判断可用操作。 */
 export const USER_STATUS = {
   Enabled: 'Enabled',
   Disabled: 'Disabled',
 } as const;
 
+/** 用户管理权限码。 */
 export const USER_PERMISSIONS = {
   create: 'system:user:create',
   update: 'system:user:update',
@@ -22,6 +19,7 @@ export const USER_PERMISSIONS = {
   resetPassword: 'system:user:reset-password',
 } as const;
 
+/** 决定操作列是否显示，不包含新增权限。 */
 export const USER_ACTION_PERMISSIONS = [
   USER_PERMISSIONS.update,
   USER_PERMISSIONS.delete,
@@ -31,21 +29,7 @@ export const USER_ACTION_PERMISSIONS = [
   USER_PERMISSIONS.resetPassword,
 ] as const;
 
-export type UserGenderValue = (typeof USER_GENDER)[keyof typeof USER_GENDER];
-
-export type UserStatusValue = (typeof USER_STATUS)[keyof typeof USER_STATUS];
-
-type UserGenderOption = {
-  text: ReactNode;
-  icon: ReactNode;
-  color: string;
-};
-
-type UserStatusOption = {
-  text: ReactNode;
-  status: 'Error' | 'Success';
-};
-
+/** 部门树选择器的节点。 */
 export type DepartmentTreeNode = {
   id: string;
   pId?: string | null;
@@ -53,20 +37,25 @@ export type DepartmentTreeNode = {
   disabled?: boolean;
 };
 
-export const userGenderValueEnum: Record<string, UserGenderOption> = {
-  [USER_GENDER.Male]: {
+/** 列表和表单共用的性别选项。 */
+export const userGenderValueEnum: Record<
+  string,
+  { text: ReactNode; icon: ReactNode; color: string }
+> = {
+  Male: {
     text: <FormattedMessage id="user.gender.male" />,
     icon: <ManOutlined />,
     color: 'blue',
   },
-  [USER_GENDER.Female]: {
+  Female: {
     text: <FormattedMessage id="user.gender.female" />,
     icon: <WomanOutlined />,
     color: 'magenta',
   },
 };
 
-export const userStatusValueEnum: Record<string, UserStatusOption> = {
+/** 用户状态文案及对应的徽标样式。 */
+export const userStatusValueEnum = {
   [USER_STATUS.Enabled]: {
     text: (
       <FormattedMessage id="user.status.enabled" defaultMessage="Enabled" />
@@ -79,8 +68,9 @@ export const userStatusValueEnum: Record<string, UserStatusOption> = {
     ),
     status: 'Error',
   },
-};
+} as const;
 
+/** 转换部门节点，停用的部门不可选。 */
 export function toDepartmentTreeNodes(
   departments: API.DepartmentListDto[],
 ): DepartmentTreeNode[] {
@@ -92,9 +82,9 @@ export function toDepartmentTreeNodes(
   }));
 }
 
+/** 按角色 ID 生成筛选选项。 */
 export function toRoleValueEnum(roles: API.RoleListDto[]) {
-  return roles.reduce<Record<string, { text: string }>>((valueEnum, role) => {
-    valueEnum[role.id] = { text: role.name };
-    return valueEnum;
-  }, {});
+  return Object.fromEntries(
+    roles.map(({ id, name }) => [id, { text: name }] as const),
+  );
 }

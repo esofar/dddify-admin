@@ -1,5 +1,6 @@
 import { FormattedMessage } from '@umijs/max';
 
+/** 字典及字典项的操作权限码。 */
 export const LOOKUP_PERMISSIONS = {
   create: 'system:lookup:create',
   update: 'system:lookup:update',
@@ -11,6 +12,7 @@ export const LOOKUP_PERMISSIONS = {
   deleteItem: 'system:lookup:item:delete',
 } as const;
 
+/** 字典项启用状态及徽标样式。 */
 export const lookupItemStatusValueEnum = {
   true: {
     text: (
@@ -26,6 +28,7 @@ export const lookupItemStatusValueEnum = {
   },
 } as const;
 
+/** 字典项是否为系统预设。 */
 export const yesOrNoValueEnum = {
   true: {
     text: <FormattedMessage id="common.label.yes" defaultMessage="Yes" />,
@@ -37,6 +40,7 @@ export const yesOrNoValueEnum = {
   },
 } as const;
 
+/** 字典项可选的标签颜色。 */
 export const tagColors = [
   'processing',
   'success',
@@ -53,4 +57,4 @@ export const tagColors = [
   'blue',
   'geekblue',
   'purple',
-];
+] as const;
