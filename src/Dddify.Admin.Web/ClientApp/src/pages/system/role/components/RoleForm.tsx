@@ -1,210 +1,165 @@
-import type { ProFormInstance } from '@ant-design/pro-components';
 import {
   DrawerForm,
   ProFormDigit,
-  ProFormSwitch,
+  ProFormSelect,
   ProFormText,
   ProFormTextArea,
 } from '@ant-design/pro-components';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { FormattedMessage } from '@umijs/max';
-import { theme } from 'antd';
-import type { FC, ReactElement } from 'react';
-import { useCallback, useRef, useState } from 'react';
+import { Col, Grid, theme } from 'antd';
+import { useId } from 'react';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import { createRole, getRoleDetail, updateRole } from '@/services/v1/role';
 import { noSpecialRule, requiredRule } from '@/utils/rules';
-
-type RoleFormValues = {
-  concurrencyStamp?: string | null;
-  name: string;
-  isDefault: boolean;
-  order: number;
-  description: string;
-};
+import RoleLoadState from './RoleLoadState';
 
 type RoleFormProps = {
-  trigger: ReactElement;
-  role?: API.RoleListDto;
-  onSuccess?: () => void;
+  /** 未传角色 ID 时新增角色。 */
+  roleId?: string;
+  onClose: () => void;
+  onSuccess: () => void;
 };
+const halfCol = { xs: 24, sm: 12 };
 
-const RoleForm: FC<RoleFormProps> = ({ trigger, role, onSuccess }) => {
-  const queryClient = useQueryClient();
+export default function RoleForm({
+  roleId,
+  onClose,
+  onSuccess,
+}: RoleFormProps) {
   const { token } = theme.useToken();
-  const formRef = useRef<ProFormInstance<RoleFormValues> | undefined>(
-    undefined,
-  );
-  const [open, setOpen] = useState(false);
-  const { contextHolder, messageApi, createMessage, updateMessage } =
-    useActionMessage();
-
-  const isEditing = Boolean(role?.id);
-  const notify = isEditing ? updateMessage : createMessage;
-
-  const saveMutation = useMutation({
-    mutationFn: async (values: RoleFormValues) => {
-      if (isEditing && role?.id) {
-        const body: API.UpdateRoleRequest = {
-          name: values.name,
-          isDefault: values.isDefault,
-          order: values.order,
-          description: values.description,
-          concurrencyStamp: values.concurrencyStamp,
-        };
-
-        return updateRole({ id: role.id }, body);
-      }
-
-      const body: API.CreateRoleRequest = {
-        name: values.name,
-        isDefault: values.isDefault,
-        order: values.order,
-        description: values.description,
-      };
-
-      return createRole(body);
-    },
+  const { sm } = Grid.useBreakpoint();
+  const { contextHolder, createMessage, updateMessage } = useActionMessage();
+  const notify = roleId ? updateMessage : createMessage;
+  // 每次打开读取最新详情，编辑期间保持初值和并发版本一致。
+  const sessionId = useId();
+  const detailQuery = useQuery({
+    queryKey: ['roles', roleId, 'detail', sessionId],
+    staleTime: 'static',
+    gcTime: 0,
+    retry: false,
+    queryFn: roleId
+      ? async ({ signal }): Promise<API.RoleDetailDto> => {
+          const { success, data, errorMessage } = await getRoleDetail(
+            { id: roleId },
+            { signal },
+          );
+          if (!success || !data) throw new Error(errorMessage);
+          return data;
+        }
+      : skipToken,
   });
-
-  const loadRoleDetail = useCallback(async () => {
-    if (!role?.id) {
-      formRef.current?.resetFields();
-      formRef.current?.setFieldsValue({
-        isDefault: false,
-      });
-      return;
-    }
-
-    const { success, data, errorMessage } = await getRoleDetail({
-      id: role.id,
-    });
-
-    if (!success || !data) {
-      messageApi.error(errorMessage);
-      return;
-    }
-
-    formRef.current?.setFieldsValue({
-      concurrencyStamp: data.concurrencyStamp,
-      name: data.name,
-      isDefault: data.isDefault,
-      order: data.order,
-      description: data.description,
-    });
-  }, [messageApi, role?.id]);
-
-  const handleOpenChange = useCallback(
-    async (nextOpen: boolean) => {
-      setOpen(nextOpen);
-
-      if (!nextOpen) {
-        formRef.current?.resetFields();
-        return;
-      }
-
-      await loadRoleDetail();
-    },
-    [loadRoleDetail],
-  );
-
+  const detail = detailQuery.data;
+  const ready = !roleId || !!detail;
+  const save = useMutation({
+    mutationFn: (values: API.CreateRoleRequest) =>
+      roleId
+        ? updateRole(
+            { id: roleId },
+            { ...values, concurrencyStamp: detail?.concurrencyStamp },
+          )
+        : createRole(values),
+  });
   return (
     <>
       {contextHolder}
-      <DrawerForm<RoleFormValues>
+      <DrawerForm<API.CreateRoleRequest>
         title={
           <FormattedMessage
-            id={isEditing ? 'role.action.update' : 'role.action.create'}
+            id={roleId ? 'role.action.update' : 'role.action.create'}
           />
         }
-        trigger={trigger}
+        open
         grid
-        layout="horizontal"
-        labelCol={{ span: 5 }}
-        colProps={{ xs: 24, sm: 24 }}
+        layout="vertical"
+        rowProps={{ gutter: token.margin }}
+        colProps={{ span: 24 }}
         width={560}
         autoComplete="off"
-        formRef={formRef}
-        open={open}
-        onOpenChange={handleOpenChange}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
         onFinish={async (values) => {
-          const result = await saveMutation.mutateAsync(values);
-
-          if (!notify(result)) {
-            return false;
-          }
-          queryClient.invalidateQueries({ queryKey: ['roles'] });
-          onSuccess?.();
+          if (!ready || save.isPending) return false;
+          if (!notify(await save.mutateAsync(values))) return false;
+          onSuccess();
           return true;
         }}
         submitter={{
-          submitButtonProps: {
-            loading: saveMutation.isPending,
+          searchConfig: {
+            submitText: <FormattedMessage id="common.button.save" />,
           },
+          submitButtonProps: { disabled: !ready, loading: save.isPending },
         }}
         drawerProps={{
           destroyOnHidden: true,
-          maskClosable: false,
+          mask: { closable: false },
+          styles: { body: { padding: sm ? token.paddingLG : token.padding } },
         }}
       >
-        <div
-          style={{
-            width: '100%',
-            padding: `${token.paddingMD}px ${token.padding}px 0`,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            borderRadius: token.borderRadius,
-          }}
-        >
-          <ProFormText name="concurrencyStamp" hidden colProps={{ span: 0 }} />
-
-          <ProFormText
-            name="name"
-            label={<FormattedMessage id="role.label.name" />}
-            fieldProps={{
-              showCount: true,
-              maxLength: 50,
-            }}
-            rules={[requiredRule, noSpecialRule]}
-          />
-
-          <ProFormSwitch
-            name="isDefault"
-            label={<FormattedMessage id="role.label.isdefault" />}
-            tooltip={<FormattedMessage id="role.label.isdefault.tooltip" />}
-          />
-
-          <ProFormDigit
-            name="order"
-            label={<FormattedMessage id="role.label.order" />}
-            fieldProps={{
-              min: 0,
-              max: 999,
-              changeOnWheel: true,
-            }}
-            rules={[
-              requiredRule,
-              {
-                type: 'number',
-              },
-            ]}
-          />
-
-          <ProFormTextArea
-            name="description"
-            label={<FormattedMessage id="role.label.description" />}
-            fieldProps={{
-              showCount: true,
-              maxLength: 100,
-              autoSize: {
-                minRows: 3,
-                maxRows: 5,
-              },
-            }}
-          />
-        </div>
+        {!ready ? (
+          <Col span={24}>
+            <RoleLoadState
+              error={detailQuery.error}
+              loading={detailQuery.isFetching}
+              onRetry={() => void detailQuery.refetch()}
+            />
+          </Col>
+        ) : (
+          <>
+            <ProFormText
+              name="name"
+              initialValue={detail?.name}
+              label={<FormattedMessage id="role.label.name" />}
+              fieldProps={{ showCount: true, maxLength: 50 }}
+              rules={[requiredRule, noSpecialRule]}
+            />
+            <ProFormDigit
+              name="order"
+              initialValue={detail?.order}
+              colProps={halfCol}
+              label={<FormattedMessage id="role.label.order" />}
+              fieldProps={{
+                style: { width: '100%' },
+                min: 0,
+                max: 999,
+                changeOnWheel: true,
+              }}
+              rules={[requiredRule, { type: 'number' }]}
+            />
+            <ProFormSelect
+              name="isDefault"
+              initialValue={detail?.isDefault?.toString()}
+              rules={[requiredRule]}
+              allowClear={false}
+              options={[
+                {
+                  label: <FormattedMessage id="common.label.yes" />,
+                  value: 'true',
+                },
+                {
+                  label: <FormattedMessage id="common.label.no" />,
+                  value: 'false',
+                },
+              ]}
+              transform={(value) => ({ isDefault: value === 'true' })}
+              colProps={halfCol}
+              label={<FormattedMessage id="role.label.isdefault" />}
+              tooltip={<FormattedMessage id="role.label.isdefault.tooltip" />}
+            />
+            <ProFormTextArea
+              name="description"
+              initialValue={detail?.description}
+              label={<FormattedMessage id="role.label.description" />}
+              fieldProps={{
+                showCount: true,
+                maxLength: 100,
+                autoSize: { minRows: 3, maxRows: 5 },
+              }}
+            />
+          </>
+        )}
       </DrawerForm>
     </>
   );
-};
-
-export default RoleForm;
+}

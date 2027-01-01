@@ -5,3 +5,9 @@ export const ROLE_PERMISSIONS = {
   delete: 'system:role:delete',
   assignPermissions: 'system:role:assign-permissions',
 } as const;
+
+export const ROLE_ACTION_PERMISSIONS = [
+  ROLE_PERMISSIONS.update,
+  ROLE_PERMISSIONS.assignPermissions,
+  ROLE_PERMISSIONS.delete,
+] as const;

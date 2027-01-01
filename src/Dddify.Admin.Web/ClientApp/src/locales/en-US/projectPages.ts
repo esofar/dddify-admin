@@ -100,11 +100,12 @@ export default {
   'role.label.order': 'Order',
   'role.label.isdefault': 'Default Role',
   'role.label.isdefault.tooltip':
-    'When enabled, new users will be automatically assigned this role.',
+    'Default roles are automatically assigned to new users.',
   'role.label.option': 'Actions',
   'role.action.create': 'Create Role',
   'role.action.update': 'Update Role',
   'role.action.assignPermissions': 'Set Permissions',
+  'role.form.loadFailed': 'Unable to load role data. Please try again.',
   'role.assignPermissions.helpText':
     'After permission changes are saved, users associated with this role can refresh the page to get the latest permissions.',
   'role.confirm.delete.title': 'Delete this role?',

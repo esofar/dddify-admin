@@ -16,7 +16,7 @@ import { useActionMessage } from '@/hooks/useActionMessage';
 import { deleteRole, searchRoles } from '@/services/v1/role';
 import AssignPermissionsForm from './components/AssignPermissionsForm';
 import RoleForm from './components/RoleForm';
-import { ROLE_PERMISSIONS } from './data';
+import { ROLE_ACTION_PERMISSIONS, ROLE_PERMISSIONS } from './data';
 
 const { Text } = Typography;
 
@@ -26,6 +26,7 @@ const RolePage: FC = () => {
   const actionRef = useRef<ActionType | null>(null);
   const { contextHolder, deleteMessage } = useActionMessage();
   const [modalApi, modalContextHolder] = Modal.useModal();
+  const [roleForm, setRoleForm] = useState<{ roleId?: string }>();
   const [assigningRole, setAssigningRole] = useState<API.RoleListDto>();
 
   const reloadTable = useCallback(() => {
@@ -110,33 +111,30 @@ const RolePage: FC = () => {
         title: <FormattedMessage id="role.label.option" />,
         dataIndex: 'option',
         valueType: 'option',
-        hideInTable: !access.hasAny(
-          ROLE_PERMISSIONS.update,
-          ROLE_PERMISSIONS.delete,
-          ROLE_PERMISSIONS.assignPermissions,
-        ),
+        hideInTable: !access.hasAny(...ROLE_ACTION_PERMISSIONS),
         fixed: 'right',
-        width: 230,
+        width: 220,
         render: (_, record) => (
           <RowActions
             items={[
               {
                 key: 'update',
                 permission: ROLE_PERMISSIONS.update,
-                render: (
-                  <RoleForm
-                    trigger={
-                      <Button type="link" size="small" icon={<EditOutlined />}>
-                        <FormattedMessage id="common.button.update" />
-                      </Button>
-                    }
-                    role={record}
-                    onSuccess={reloadTable}
-                  />
-                ),
+                icon: <EditOutlined />,
+                label: <FormattedMessage id="common.button.update" />,
+                onClick: () => setRoleForm({ roleId: record.id }),
+              },
+              {
+                key: 'assignPermissions',
+                permission: ROLE_PERMISSIONS.assignPermissions,
+                icon: <SettingOutlined />,
+                label: <FormattedMessage id="role.action.assignPermissions" />,
+                onClick: () => setAssigningRole(record),
               },
               {
                 key: 'delete',
+                dropdown: true,
+                divider: true,
                 permission: ROLE_PERMISSIONS.delete,
                 icon: <DeleteOutlined />,
                 label: <FormattedMessage id="common.button.delete" />,
@@ -147,19 +145,12 @@ const RolePage: FC = () => {
                   <FormattedMessage id="role.tooltip.builtIn.delete" />
                 ),
               },
-              {
-                key: 'assignPermissions',
-                permission: ROLE_PERMISSIONS.assignPermissions,
-                icon: <SettingOutlined />,
-                label: <FormattedMessage id="role.action.assignPermissions" />,
-                onClick: () => setAssigningRole(record),
-              },
             ]}
           />
         ),
       },
     ],
-    [access, handleDelete, reloadTable],
+    [access, handleDelete],
   );
 
   return (
@@ -185,18 +176,28 @@ const RolePage: FC = () => {
         headerTitle={
           <Space>
             {access.has(ROLE_PERMISSIONS.create) && (
-              <RoleForm
-                trigger={
-                  <Button type="primary" icon={<PlusOutlined />}>
-                    <FormattedMessage id="common.button.create" />
-                  </Button>
-                }
-                onSuccess={reloadTable}
-              />
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setRoleForm({})}
+              >
+                <FormattedMessage id="common.button.create" />
+              </Button>
             )}
           </Space>
         }
       />
+      {roleForm &&
+        access.has(
+          roleForm.roleId ? ROLE_PERMISSIONS.update : ROLE_PERMISSIONS.create,
+        ) && (
+          <RoleForm
+            key={roleForm.roleId ?? 'create'}
+            roleId={roleForm.roleId}
+            onClose={() => setRoleForm(undefined)}
+            onSuccess={reloadTable}
+          />
+        )}
       {access.has(ROLE_PERMISSIONS.assignPermissions) && assigningRole && (
         <AssignPermissionsForm
           open
