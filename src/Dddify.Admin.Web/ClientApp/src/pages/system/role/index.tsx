@@ -81,7 +81,7 @@ const RolePage: FC = () => {
               </Tag>
             )}
             {record.isDefault && (
-              <Tag color="cyan" variant="filled">
+              <Tag color="blue" variant="filled">
                 <FormattedMessage id="role.tag.default" />
               </Tag>
             )}
