@@ -21,7 +21,7 @@ export default {
   'message.withdraw.failure': 'Failed to withdraw',
 
   'common.button.create': 'Create',
-  'common.button.update': 'Update',
+  'common.button.edit': 'Edit',
   'common.button.delete': 'Delete',
   'common.button.more': 'More',
   'common.button.search': 'Search',

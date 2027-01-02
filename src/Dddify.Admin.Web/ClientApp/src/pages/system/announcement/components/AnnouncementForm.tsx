@@ -181,7 +181,7 @@ const AnnouncementForm: FC<AnnouncementFormProps> = ({
           <FormattedMessage
             id={
               isEditing
-                ? 'announcement.action.update'
+                ? 'announcement.action.edit'
                 : 'announcement.action.create'
             }
           />

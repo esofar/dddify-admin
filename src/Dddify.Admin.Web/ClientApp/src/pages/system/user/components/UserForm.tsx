@@ -7,16 +7,7 @@ import {
 } from '@ant-design/pro-components';
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from '@umijs/max';
-import {
-  Alert,
-  Button,
-  Col,
-  Divider,
-  Grid,
-  Skeleton,
-  Typography,
-  theme,
-} from 'antd';
+import { Alert, Button, Col, Grid, Skeleton, Typography, theme } from 'antd';
 import { useId } from 'react';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import { createUser, getUserDetail, updateUser } from '@/services/v1/user';
@@ -63,7 +54,12 @@ export default function UserForm({
 
   const { token } = theme.useToken();
   const { sm } = Grid.useBreakpoint();
-  const headingStyle = { margin: 0, marginBottom: token.margin };
+  const headingStyle = {
+    margin: 0,
+    marginBottom: token.margin,
+    paddingBottom: token.paddingXS,
+    borderBottom: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
+  };
   const { contextHolder, createMessage, updateMessage } = useActionMessage();
   const isEditing = Boolean(userId);
   const notify = isEditing ? updateMessage : createMessage;
@@ -121,7 +117,7 @@ export default function UserForm({
       <DrawerForm<UserFormValues>
         title={
           <FormattedMessage
-            id={isEditing ? 'user.action.update' : 'user.action.create'}
+            id={isEditing ? 'user.action.edit' : 'user.action.create'}
           />
         }
         open
@@ -270,7 +266,6 @@ export default function UserForm({
             {!isEditing && (
               <>
                 <Col span={24}>
-                  <Divider style={{ marginTop: 0 }} />
                   <Typography.Title level={5} style={headingStyle}>
                     <FormattedMessage id="user.form.passwordSetup" />
                   </Typography.Title>

@@ -66,7 +66,7 @@ export default function RoleForm({
       <DrawerForm<API.CreateRoleRequest>
         title={
           <FormattedMessage
-            id={roleId ? 'role.action.update' : 'role.action.create'}
+            id={roleId ? 'role.action.edit' : 'role.action.create'}
           />
         }
         open
@@ -114,19 +114,6 @@ export default function RoleForm({
               fieldProps={{ showCount: true, maxLength: 50 }}
               rules={[requiredRule, noSpecialRule]}
             />
-            <ProFormDigit
-              name="order"
-              initialValue={detail?.order}
-              colProps={halfCol}
-              label={<FormattedMessage id="role.label.order" />}
-              fieldProps={{
-                style: { width: '100%' },
-                min: 0,
-                max: 999,
-                changeOnWheel: true,
-              }}
-              rules={[requiredRule, { type: 'number' }]}
-            />
             <ProFormSelect
               name="isDefault"
               initialValue={detail?.isDefault?.toString()}
@@ -146,6 +133,19 @@ export default function RoleForm({
               colProps={halfCol}
               label={<FormattedMessage id="role.label.isdefault" />}
               tooltip={<FormattedMessage id="role.label.isdefault.tooltip" />}
+            />
+            <ProFormDigit
+              name="order"
+              initialValue={detail?.order}
+              colProps={halfCol}
+              label={<FormattedMessage id="role.label.order" />}
+              fieldProps={{
+                style: { width: '100%' },
+                min: 0,
+                max: 999,
+                changeOnWheel: true,
+              }}
+              rules={[requiredRule, { type: 'number' }]}
             />
             <ProFormTextArea
               name="description"

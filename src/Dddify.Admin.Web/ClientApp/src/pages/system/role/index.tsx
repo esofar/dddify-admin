@@ -2,7 +2,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   PlusOutlined,
-  SettingOutlined,
+  SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
@@ -121,13 +121,13 @@ const RolePage: FC = () => {
                 key: 'update',
                 permission: ROLE_PERMISSIONS.update,
                 icon: <EditOutlined />,
-                label: <FormattedMessage id="common.button.update" />,
+                label: <FormattedMessage id="common.button.edit" />,
                 onClick: () => setRoleForm({ roleId: record.id }),
               },
               {
                 key: 'assignPermissions',
                 permission: ROLE_PERMISSIONS.assignPermissions,
-                icon: <SettingOutlined />,
+                icon: <SafetyCertificateOutlined />,
                 label: <FormattedMessage id="role.action.assignPermissions" />,
                 onClick: () => setAssigningRole(record),
               },
@@ -168,7 +168,6 @@ const RolePage: FC = () => {
         columns={columns}
         rowKey="id"
         scroll={{ x: 'max-content' }}
-        search={{ labelWidth: 120 }}
         pagination={{ showSizeChanger: true }}
         request={async (params) => {
           const { success, data } = await searchRoles(params);
@@ -187,7 +186,7 @@ const RolePage: FC = () => {
                 icon={<PlusOutlined />}
                 onClick={() => setRoleForm({})}
               >
-                <FormattedMessage id="common.button.create" />
+                <FormattedMessage id="role.action.create" />
               </Button>
             )}
           </Space>

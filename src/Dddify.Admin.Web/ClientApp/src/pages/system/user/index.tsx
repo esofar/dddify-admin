@@ -4,7 +4,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   PlusOutlined,
-  SafetyCertificateOutlined,
+  TeamOutlined,
   UndoOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -284,13 +284,13 @@ const UserPage: FC = () => {
                 key: 'update',
                 permission: USER_PERMISSIONS.update,
                 icon: <EditOutlined />,
-                label: <FormattedMessage id="common.button.update" />,
+                label: <FormattedMessage id="common.button.edit" />,
                 onClick: () => setUserForm({ userId: record.id }),
               },
               {
                 key: 'assignRoles',
                 permission: USER_PERMISSIONS.assignRoles,
-                icon: <SafetyCertificateOutlined />,
+                icon: <TeamOutlined />,
                 label: <FormattedMessage id="user.action.assignRoles" />,
                 onClick: () => setAssigningUser(record),
               },
@@ -360,7 +360,6 @@ const UserPage: FC = () => {
         rowKey="id"
         columns={columns}
         scroll={{ x: 'max-content' }}
-        search={{ labelWidth: 120 }}
         pagination={{ showSizeChanger: true }}
         request={async (params) => {
           const { success, data } = await searchUsers(params);
@@ -379,7 +378,7 @@ const UserPage: FC = () => {
                 icon={<PlusOutlined />}
                 onClick={() => setUserForm({})}
               >
-                <FormattedMessage id="common.button.create" />
+                <FormattedMessage id="user.action.create" />
               </Button>
             )}
           </Space>

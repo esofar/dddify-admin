@@ -246,7 +246,7 @@ const AnnouncementPage: FC = () => {
                           size="small"
                           icon={<EditOutlined />}
                         >
-                          <FormattedMessage id="common.button.update" />
+                          <FormattedMessage id="common.button.edit" />
                         </Button>
                       }
                       announcement={record}
@@ -297,7 +297,6 @@ const AnnouncementPage: FC = () => {
         columns={columns}
         rowKey="id"
         scroll={{ x: 'max-content' }}
-        search={{ labelWidth: 120 }}
         pagination={{ showSizeChanger: true }}
         request={async (params) => {
           const { current, pageSize, ...rest } =
@@ -323,7 +322,7 @@ const AnnouncementPage: FC = () => {
               <AnnouncementForm
                 trigger={
                   <Button type="primary" icon={<PlusOutlined />}>
-                    <FormattedMessage id="common.button.create" />
+                    <FormattedMessage id="announcement.action.create" />
                   </Button>
                 }
                 onSuccess={reloadTable}

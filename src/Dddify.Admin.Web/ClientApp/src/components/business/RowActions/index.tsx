@@ -107,6 +107,7 @@ export default function RowActions({
         type="link"
         size="small"
         icon={icon}
+        style={{ gap: token.marginXXS }}
         danger={danger}
         disabled={disabled}
         onClick={onClick}

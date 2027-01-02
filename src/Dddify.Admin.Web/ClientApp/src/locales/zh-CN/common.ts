@@ -1,6 +1,6 @@
 export default {
-  'message.create.success': '新增成功',
-  'message.create.failure': '新增失败',
+  'message.create.success': '添加成功',
+  'message.create.failure': '添加失败',
   'message.update.success': '修改成功',
   'message.update.failure': '修改失败',
   'message.delete.success': '删除成功',
@@ -20,8 +20,8 @@ export default {
   'message.withdraw.success': '撤回成功',
   'message.withdraw.failure': '撤回失败',
 
-  'common.button.create': '新增',
-  'common.button.update': '修改',
+  'common.button.create': '添加',
+  'common.button.edit': '编辑',
   'common.button.delete': '删除',
   'common.button.more': '更多',
   'common.button.search': '查询',
