@@ -16,7 +16,8 @@ public class CreatePermissionCommandValidator : AbstractValidator<CreatePermissi
     {
         RuleFor(x => x.Code)
             .NotEmpty()
-            .MaximumLength(Permission.MaxCodeLength);
+            .MaximumLength(Permission.MaxCodeLength)
+            .Matches(Permission.CodePattern);
 
         RuleFor(x => x.Name)
             .NotEmpty()
@@ -28,7 +29,7 @@ public class CreatePermissionCommandValidator : AbstractValidator<CreatePermissi
             .IsEnumName(typeof(PermissionType), caseSensitive: false);
 
         RuleFor(x => x.Order)
-            .GreaterThanOrEqualTo(0);
+            .InclusiveBetween(0, Permission.MaxOrder);
     }
 }
 
@@ -39,6 +40,12 @@ public class CreatePermissionCommandHandler(IPermissionRepository permissionRepo
         if (!await permissionRepository.IsCodeUniqueAsync(command.Code, cancellationToken: cancellationToken))
         {
             throw new PermissionCodeAlreadyExistsException(command.Code);
+        }
+
+        if (command.ParentId is Guid parentId &&
+            !await permissionRepository.AnyAsync(p => p.Id == parentId, cancellationToken))
+        {
+            throw new ParentPermissionNotFoundException(parentId);
         }
 
         if (!await permissionRepository.IsNameUniqueAsync(command.Name, command.ParentId, cancellationToken: cancellationToken))

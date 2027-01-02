@@ -22,7 +22,8 @@ public class UpdatePermissionCommandValidator : AbstractValidator<UpdatePermissi
 
         RuleFor(x => x.Code)
             .NotEmpty()
-            .MaximumLength(Permission.MaxCodeLength);
+            .MaximumLength(Permission.MaxCodeLength)
+            .Matches(Permission.CodePattern);
 
         RuleFor(x => x.Name)
             .NotEmpty()
@@ -34,7 +35,7 @@ public class UpdatePermissionCommandValidator : AbstractValidator<UpdatePermissi
             .IsEnumName(typeof(PermissionType), caseSensitive: false);
 
         RuleFor(x => x.Order)
-            .GreaterThanOrEqualTo(0);
+            .InclusiveBetween(0, Permission.MaxOrder);
     }
 }
 
@@ -45,9 +46,15 @@ public class UpdatePermissionCommandHandler(IPermissionRepository permissionRepo
         var permission = await permissionRepository.GetAsync(command.Id, cancellationToken)
             ?? throw new PermissionNotFoundException(command.Id);
 
-        if (!await permissionRepository.IsCodeUniqueAsync(command.Code, permission.Id, cancellationToken))
+        if (permission.Code != command.Code)
         {
-            throw new PermissionCodeAlreadyExistsException(command.Code);
+            throw new PermissionCodeImmutableException(command.Id);
+        }
+
+        if (command.ParentId is Guid parentId &&
+            !await permissionRepository.AnyAsync(p => p.Id == parentId, cancellationToken))
+        {
+            throw new ParentPermissionNotFoundException(parentId);
         }
 
         if (!await permissionRepository.IsNameUniqueAsync(command.Name, command.ParentId, permission.Id, cancellationToken))
@@ -65,7 +72,6 @@ public class UpdatePermissionCommandHandler(IPermissionRepository permissionRepo
 
         permission.Change(
             command.ParentId,
-            command.Code,
             command.Name,
             type,
             command.Order);

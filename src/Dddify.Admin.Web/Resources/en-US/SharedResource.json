@@ -34,7 +34,10 @@
   "permission_not_found": "Permission not found.",
   "permission_code_already_exists": "Permission code already exists.",
   "permission_name_already_exists": "A permission with the same name already exists under the same parent.",
-  "permission_parent_cycle": "The parent permission cannot be a descendant of the current permission.",
+  "permission_parent_cycle": "A permission cannot be its own parent or be placed under a descendant.",
+  "permission_code_immutable": "The permission code cannot be changed after creation.",
+  "parent_permission_not_found": "The parent permission no longer exists. Select another parent.",
+  "permission_assigned_to_role": "Remove this permission from all roles before deleting it.",
   "permission_has_children": "This permission has child permissions and cannot be deleted.",
 
   "lookup_duplicate": "Dictionary code or name already exists.",

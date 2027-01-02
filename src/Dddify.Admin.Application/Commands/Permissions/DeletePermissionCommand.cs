@@ -14,7 +14,7 @@ public class DeletePermissionCommandValidator : AbstractValidator<DeletePermissi
     }
 }
 
-public class DeletePermissionCommandHandler(IPermissionRepository permissionRepository) : ICommandHandler<DeletePermissionCommand>
+public class DeletePermissionCommandHandler(IPermissionRepository permissionRepository, IRoleRepository roleRepository) : ICommandHandler<DeletePermissionCommand>
 {
     public async Task Handle(DeletePermissionCommand command, CancellationToken cancellationToken)
     {
@@ -24,6 +24,11 @@ public class DeletePermissionCommandHandler(IPermissionRepository permissionRepo
         if (await permissionRepository.AnyAsync(p => p.ParentId == command.Id, cancellationToken))
         {
             throw new PermissionHasChildrenException(command.Id);
+        }
+
+        if (await roleRepository.AnyAsync(r => r.Permissions.Any(p => p.PermissionId == command.Id), cancellationToken))
+        {
+            throw new PermissionAssignedToRoleException(command.Id);
         }
 
         permissionRepository.Remove(permission);
