@@ -813,7 +813,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("01979d24-ea82-708b-997a-1311dfba482b"),
                             Code = "system:user:create",
                             IsDeleted = false,
-                            Name = "新增用户",
+                            Name = "添加用户",
                             Order = 2,
                             ParentId = new Guid("018f69e2-55a4-7c7b-a56d-b16c37e51952"),
                             Type = "Button"
@@ -893,7 +893,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("01979d24-ea82-74c0-9a62-49ca0cbfe12b"),
                             Code = "system:role:create",
                             IsDeleted = false,
-                            Name = "新增角色",
+                            Name = "添加角色",
                             Order = 10,
                             ParentId = new Guid("018f69e2-55a5-7c7b-a7a6-c2b2beabc408"),
                             Type = "Button"
@@ -923,7 +923,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("01979d24-ea82-75ee-b48c-205c452262bb"),
                             Code = "system:role:assign-permissions",
                             IsDeleted = false,
-                            Name = "权限配置",
+                            Name = "分配权限",
                             Order = 13,
                             ParentId = new Guid("018f69e2-55a5-7c7b-a7a6-c2b2beabc408"),
                             Type = "Button"
@@ -943,7 +943,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("01979d24-ea82-7687-b31a-46586630b624"),
                             Code = "system:permission:create",
                             IsDeleted = false,
-                            Name = "新增权限",
+                            Name = "添加权限",
                             Order = 15,
                             ParentId = new Guid("018f69e2-55a6-7c7b-818b-93ea29100998"),
                             Type = "Button"
@@ -983,7 +983,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("01979d24-ea82-7858-b328-feb7c02db5c7"),
                             Code = "system:department:create",
                             IsDeleted = false,
-                            Name = "新增部门",
+                            Name = "添加部门",
                             Order = 19,
                             ParentId = new Guid("018f69e2-55a7-7c7b-9c64-c9f62a84ec7b"),
                             Type = "Button"
@@ -1023,7 +1023,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("01979d24-ea82-7ae3-a345-b896e6392195"),
                             Code = "system:lookup:create",
                             IsDeleted = false,
-                            Name = "新增字典",
+                            Name = "添加字典",
                             Order = 23,
                             ParentId = new Guid("018f69e2-55a8-7c7b-80b2-55d4a1216a89"),
                             Type = "Button"
@@ -1053,7 +1053,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("01979d24-ea82-7c77-9c92-be1b4413c498"),
                             Code = "system:lookup:item:create",
                             IsDeleted = false,
-                            Name = "新增字典项",
+                            Name = "添加选项",
                             Order = 26,
                             ParentId = new Guid("018f69e2-55a8-7c7b-80b2-55d4a1216a89"),
                             Type = "Button"
@@ -1063,7 +1063,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("01979d24-ea82-7cf9-a242-88bd19882f78"),
                             Code = "system:lookup:item:update",
                             IsDeleted = false,
-                            Name = "修改字典项",
+                            Name = "编辑选项",
                             Order = 27,
                             ParentId = new Guid("018f69e2-55a8-7c7b-80b2-55d4a1216a89"),
                             Type = "Button"
@@ -1073,7 +1073,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("01979d24-ea82-7d29-ab3e-aab3d1c996df"),
                             Code = "system:lookup:item:disable",
                             IsDeleted = false,
-                            Name = "禁用字典项",
+                            Name = "禁用选项",
                             Order = 28,
                             ParentId = new Guid("018f69e2-55a8-7c7b-80b2-55d4a1216a89"),
                             Type = "Button"
@@ -1083,7 +1083,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("019a075c-8b2e-7f8d-a678-95c158f2fc6d"),
                             Code = "system:lookup:item:enable",
                             IsDeleted = false,
-                            Name = "启用字典项",
+                            Name = "启用选项",
                             Order = 29,
                             ParentId = new Guid("018f69e2-55a8-7c7b-80b2-55d4a1216a89"),
                             Type = "Button"
@@ -1093,7 +1093,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("019a48f8-d4c7-7049-bb57-15e38c00f979"),
                             Code = "system:lookup:item:delete",
                             IsDeleted = false,
-                            Name = "删除字典项",
+                            Name = "删除选项",
                             Order = 30,
                             ParentId = new Guid("018f69e2-55a8-7c7b-80b2-55d4a1216a89"),
                             Type = "Button"
@@ -1113,7 +1113,7 @@ namespace Dddify.Admin.Infrastructure.Persistence.Migrations
                             Id = new Guid("019a9f3a-6615-7c6d-a0fb-350d77272465"),
                             Code = "system:announcement:create",
                             IsDeleted = false,
-                            Name = "新增公告",
+                            Name = "添加公告",
                             Order = 32,
                             ParentId = new Guid("019a9f3a-6615-7c0f-bfe3-5da758f52b1f"),
                             Type = "Button"
