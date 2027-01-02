@@ -1,4 +1,3 @@
-import type { ProFormInstance } from '@ant-design/pro-components';
 import {
   DrawerForm,
   ProFormDigit,
@@ -6,261 +5,188 @@ import {
   ProFormText,
   ProFormTreeSelect,
 } from '@ant-design/pro-components';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { FormattedMessage } from '@umijs/max';
-import { Alert, Space, theme } from 'antd';
-import type { FC, ReactElement } from 'react';
-import { useCallback, useRef, useState } from 'react';
+import { Alert, Button, Col, Grid, Skeleton, theme } from 'antd';
+import { useMemo } from 'react';
 import { useActionMessage } from '@/hooks/useActionMessage';
-import {
-  createPermission,
-  getAllPermissions,
-  updatePermission,
-} from '@/services/v1/permission';
+import { createPermission, updatePermission } from '@/services/v1/permission';
 import { permissionCodeRule, requiredRule } from '@/utils/rules';
-import type { PermissionSelectNode } from '../data';
-import { permissionTypeValueEnum, toPermissionSelectNodes } from '../data';
+import { permissionTypeValueEnum } from '../data';
+import { toPermissionSelectNodes } from '../permissionTreeUtils';
+import { allPermissionsQueryOptions } from '../queries';
 
-type PermissionFormValues = {
-  parentId?: string | null;
-  code: string;
-  name: string;
-  type: string;
-  order: number;
+export type PermissionFormState =
+  | { mode: 'create'; parentId?: string }
+  | { mode: 'edit'; permission: API.PermissionDto };
+
+type Props = {
+  state: PermissionFormState;
+  onClose: () => void;
+  onSuccess: () => void;
 };
 
-type PermissionFormProps = {
-  trigger: ReactElement;
-  permission?: API.PermissionDto;
-  onSuccess?: () => void;
-};
-
-const PermissionForm: FC<PermissionFormProps> = ({
-  trigger,
-  permission,
-  onSuccess,
-}) => {
-  const queryClient = useQueryClient();
+export default function PermissionForm({ state, onClose, onSuccess }: Props) {
+  const permission = state.mode === 'edit' ? state.permission : undefined;
   const { token } = theme.useToken();
-  const formRef = useRef<ProFormInstance<PermissionFormValues> | undefined>(
-    undefined,
-  );
-  const [open, setOpen] = useState(false);
+  const { sm } = Grid.useBreakpoint();
   const { contextHolder, createMessage, updateMessage } = useActionMessage();
-
-  const isEditing = Boolean(permission?.id);
-  const notify = isEditing ? updateMessage : createMessage;
-
-  const { data: permissions = [] } = useQuery<PermissionSelectNode[]>({
-    queryKey: ['permissions', 'all', 'select'],
-    enabled: open,
-    queryFn: async () => {
-      const { success, data, errorMessage } = await getAllPermissions();
-
-      if (!success || !data) {
-        throw new Error(errorMessage ?? 'Load permissions failed.');
-      }
-
-      return toPermissionSelectNodes(data);
-    },
-  });
-
-  const saveMutation = useMutation({
-    mutationFn: async (values: PermissionFormValues) => {
-      const body: API.CreateOrUpdatePermissionRequest = {
-        parentId: values.parentId,
-        code: values.code,
-        name: values.name,
-        type: values.type,
-        order: values.order,
-      };
-
-      if (isEditing && permission?.id) {
-        return updatePermission({ id: permission.id }, body);
-      }
-
-      return createPermission(body);
-    },
-  });
-
-  const handleOpenChange = useCallback(
-    (nextOpen: boolean) => {
-      setOpen(nextOpen);
-
-      if (!nextOpen) {
-        formRef.current?.resetFields();
-        return;
-      }
-
-      formRef.current?.setFieldsValue(
-        permission
-          ? {
-              parentId: permission.parentId,
-              code: permission.code,
-              name: permission.name,
-              type: permission.type,
-              order: permission.order,
-            }
-          : {
-              type: 'Menu',
-            },
-      );
-    },
-    [permission],
+  const notify = permission ? updateMessage : createMessage;
+  const catalog = useQuery(allPermissionsQueryOptions);
+  const options = useMemo(
+    () => toPermissionSelectNodes(catalog.data ?? [], permission?.id),
+    [catalog.data, permission?.id],
   );
-
+  const save = useMutation({
+    mutationFn: (values: API.CreateOrUpdatePermissionRequest) => {
+      const body = { ...values, parentId: values.parentId ?? null };
+      return permission
+        ? updatePermission(
+            { id: permission.id },
+            { ...body, code: permission.code },
+          )
+        : createPermission(body);
+    },
+  });
+  const ready = catalog.isSuccess && !catalog.isFetching;
   return (
     <>
       {contextHolder}
-      <DrawerForm<PermissionFormValues>
+      <DrawerForm<API.CreateOrUpdatePermissionRequest>
+        open
+        width={560}
+        grid
+        layout="vertical"
+        autoComplete="off"
+        rowProps={{ gutter: token.margin }}
+        colProps={{ span: 24 }}
         title={
           <FormattedMessage
             id={
-              isEditing
-                ? 'permission.action.update'
-                : 'permission.action.create'
+              permission ? 'permission.action.edit' : 'permission.action.create'
             }
           />
         }
-        trigger={trigger}
-        grid
-        layout="horizontal"
-        labelCol={{ span: 5 }}
-        colProps={{ xs: 24, sm: 24 }}
-        width={560}
-        autoComplete="off"
-        formRef={formRef}
-        open={open}
-        onOpenChange={handleOpenChange}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
         onFinish={async (values) => {
-          const result = await saveMutation.mutateAsync(values);
-
-          if (!notify(result)) {
-            return false;
-          }
-          queryClient.invalidateQueries({ queryKey: ['permissions'] });
-          onSuccess?.();
+          if (!ready || save.isPending) return false;
+          if (!notify(await save.mutateAsync(values))) return false;
+          onSuccess();
           return true;
         }}
         submitter={{
-          submitButtonProps: {
-            loading: saveMutation.isPending,
+          searchConfig: {
+            submitText: <FormattedMessage id="common.button.save" />,
           },
+          submitButtonProps: { disabled: !ready, loading: save.isPending },
         }}
         drawerProps={{
           destroyOnHidden: true,
-          maskClosable: false,
+          mask: { closable: false },
+          styles: { body: { padding: sm ? token.paddingLG : token.padding } },
         }}
       >
-        <div
-          style={{
-            width: '100%',
-            padding: `${token.paddingMD}px ${token.padding}px 0`,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            borderRadius: token.borderRadius,
-          }}
-        >
-          <ProFormText
-            name="name"
-            label={<FormattedMessage id="permission.label.name" />}
-            fieldProps={{
-              showCount: true,
-              maxLength: 50,
-            }}
-            rules={[requiredRule]}
-          />
-
-          <ProFormText
-            name="code"
-            label={<FormattedMessage id="permission.label.code" />}
-            fieldProps={{
-              showCount: true,
-              maxLength: 50,
-            }}
-            rules={[requiredRule, permissionCodeRule]}
-          />
-
-          <ProFormSegmented
-            name="type"
-            label={<FormattedMessage id="permission.label.type" />}
-            valueEnum={permissionTypeValueEnum}
-            fieldProps={{
-              block: true,
-            }}
-            rules={[requiredRule]}
-          />
-
-          <ProFormTreeSelect
-            name="parentId"
-            label={<FormattedMessage id="permission.label.parentId" />}
-            tooltip={
-              <FormattedMessage id="permission.label.parentId.tooltip" />
-            }
-            fieldProps={{
-              treeData: permissions,
-              allowClear: true,
-              showSearch: true,
-              treeNodeFilterProp: 'name',
-              treeDataSimpleMode: {
-                id: 'id',
-                pId: 'parentId',
-              },
-              treeLine: true,
-              fieldNames: {
-                label: 'name',
-                value: 'id',
-              },
-            }}
-          />
-
-          <ProFormDigit
-            name="order"
-            label={<FormattedMessage id="permission.label.order" />}
-            fieldProps={{
-              min: 0,
-              max: 999,
-              changeOnWheel: true,
-            }}
-            rules={[
-              requiredRule,
-              {
-                type: 'number',
-              },
-            ]}
-          />
-        </div>
-
-        <Alert
-          style={{
-            width: '100%',
-            marginTop: 16,
-          }}
-          title={<FormattedMessage id="permission.form.notice.title" />}
-          description={
-            <Space orientation="vertical" size={4}>
-              <span>
-                <FormattedMessage id="permission.form.notice.item0" />
-              </span>
-              <span>
-                <FormattedMessage id="permission.form.notice.item1" />
-              </span>
-              <span>
-                <FormattedMessage id="permission.form.notice.item2" />
-              </span>
-              <span>
-                <FormattedMessage id="permission.form.notice.item3" />
-              </span>
-              <span>
-                <FormattedMessage id="permission.form.notice.item4" />
-              </span>
-            </Space>
-          }
-          type="info"
-          showIcon
-        />
+        {!catalog.data && catalog.isPending ? (
+          <Col span={24}>
+            <Skeleton active />
+          </Col>
+        ) : (
+          <>
+            {catalog.isError && (
+              <Col span={24}>
+                <Alert
+                  type="error"
+                  showIcon
+                  style={{ marginBottom: token.margin }}
+                  title={<FormattedMessage id="permission.form.loadFailed" />}
+                  description={catalog.error.message}
+                  action={
+                    <Button size="small" onClick={() => void catalog.refetch()}>
+                      <FormattedMessage id="common.button.retry" />
+                    </Button>
+                  }
+                />
+              </Col>
+            )}
+            <ProFormText
+              name="code"
+              initialValue={permission?.code}
+              label={<FormattedMessage id="permission.label.code" />}
+              tooltip={<FormattedMessage id="permission.label.code.tooltip" />}
+              fieldProps={{
+                disabled: !!permission,
+                showCount: !permission,
+                maxLength: 50,
+              }}
+              rules={[requiredRule, permissionCodeRule]}
+            />
+            <ProFormText
+              name="name"
+              colProps={{ xs: 24, sm: 12 }}
+              initialValue={permission?.name}
+              label={<FormattedMessage id="permission.label.name" />}
+              fieldProps={{ showCount: true, maxLength: 50 }}
+              rules={[requiredRule]}
+            />
+            <ProFormTreeSelect
+              name="parentId"
+              colProps={{ xs: 24, sm: 12 }}
+              initialValue={
+                state.mode === 'edit'
+                  ? state.permission.parentId
+                  : state.parentId
+              }
+              label={<FormattedMessage id="permission.label.parentId" />}
+              tooltip={
+                <FormattedMessage id="permission.label.parentId.tooltip" />
+              }
+              fieldProps={{
+                treeData: options,
+                loading: catalog.isFetching,
+                disabled: !ready,
+                allowClear: true,
+                showSearch: true,
+                treeNodeFilterProp: 'name',
+                treeDataSimpleMode: { id: 'id', pId: 'parentId' },
+                treeLine: true,
+                fieldNames: { label: 'name', value: 'id' },
+              }}
+            />
+            <ProFormSegmented
+              name="type"
+              colProps={{ xs: 24, sm: 12 }}
+              initialValue={permission?.type ?? 'Menu'}
+              label={<FormattedMessage id="permission.label.type" />}
+              valueEnum={permissionTypeValueEnum}
+              fieldProps={{ block: true }}
+              rules={[requiredRule]}
+            />
+            <ProFormDigit
+              name="order"
+              initialValue={permission?.order ?? 0}
+              colProps={{ xs: 24, sm: 12 }}
+              label={<FormattedMessage id="permission.label.order" />}
+              fieldProps={{
+                style: { width: '100%' },
+                min: 0,
+                max: 999,
+                changeOnWheel: true,
+              }}
+              rules={[
+                requiredRule,
+                {
+                  type: 'integer',
+                  min: 0,
+                  max: 999,
+                  message: <FormattedMessage id="form.rules.permissionOrder" />,
+                },
+              ]}
+            />
+          </>
+        )}
       </DrawerForm>
     </>
   );
-};
-
-export default PermissionForm;
+}

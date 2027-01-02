@@ -125,30 +125,22 @@ export default {
   'permission.label.index': 'No.',
   'permission.label.name': 'Permission Name',
   'permission.label.code': 'Permission Code',
+  'permission.label.code.tooltip': 'Used to check permissions for APIs, menus, and buttons. Cannot be changed after creation.',
   'permission.label.parentId': 'Parent Permission',
-  'permission.label.parentId.tooltip': 'When no parent permission is selected, this permission will be a top-level node.',
+  'permission.label.parentId.tooltip': 'Leave blank for a top-level permission.',
   'permission.label.type': 'Permission Type',
   'permission.label.order': 'Order',
   'permission.label.option': 'Actions',
-  'permission.action.create': 'Create Permission',
-  'permission.action.update': 'Update Permission',
+  'permission.action.create': 'Add Permission',
+  'permission.action.edit': 'Edit Permission',
+  'permission.action.createChild': 'Add Child',
+  'permission.form.loadFailed': 'Unable to load permissions. Please try again.',
+  'permission.tooltip.hasChildren.delete': 'Delete child permissions first.',
   'permission.type.catalog': 'Catalog',
   'permission.type.menu': 'Menu',
   'permission.type.button': 'Button',
-  'permission.form.notice.title': 'Security Notice',
-  'permission.form.notice.item0':
-    'Permission codes are used for authorization checks. Confirm the API, menu, and button configuration.',
-  'permission.form.notice.item1':
-    'Only authorized developers should make changes. Assess the impact before changing.',
-  'permission.form.notice.item2':
-    'Do not add, delete, or change permission codes casually. It may invalidate authorization.',
-  'permission.form.notice.item3':
-    'Validate in testing or staging before syncing to production.',
-  'permission.form.notice.item4':
-    'Production changes should use migration scripts or controlled tools and keep audit records.',
   'permission.confirm.delete.title': 'Delete this permission?',
-  'permission.confirm.delete.description':
-    'After deletion, this permission will be removed and may affect related API, menu, or button authorization.',
+  'permission.confirm.delete.description': 'This action cannot be undone and may affect access to related features.',
 
   'department.label.index': 'No.',
   'department.label.name': 'Department Name',

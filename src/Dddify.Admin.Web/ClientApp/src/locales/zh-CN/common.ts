@@ -57,5 +57,6 @@ export default {
   'form.rules.noSpecialNoSpace': '不允许输入特殊字符和空格',
   'form.rules.upperCaseCode': '仅支持大写字母、数字和下划线',
   'form.rules.lowerCaseCode': '仅支持小写字母、数字和下划线',
-  'form.rules.permissionCode': '仅支持小写字母、数字、连字符和冒号',
+  'form.rules.permissionCodeFormat': '使用冒号分段，每段以小写字母开头，支持数字和连字符',
+  'form.rules.permissionOrder': '排序须为 0 至 999 的整数',
 };

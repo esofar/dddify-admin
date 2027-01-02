@@ -58,6 +58,6 @@ export const lowerCaseCodeRule: FormRule = {
 };
 
 export const permissionCodeRule: FormRule = {
-  pattern: /^[a-z0-9-:]+$/,
-  message: <FormattedMessage id="form.rules.permissionCode" />,
+  pattern: /^[a-z][a-z0-9]*(?:-[a-z0-9]+|:[a-z][a-z0-9]*)*$/,
+  message: <FormattedMessage id="form.rules.permissionCodeFormat" />,
 };

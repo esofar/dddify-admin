@@ -8,8 +8,8 @@ import { FormattedMessage } from '@umijs/max';
 import { Divider, Flex, Grid, Tag, Typography, theme } from 'antd';
 import { useId, useState } from 'react';
 import { useActionMessage } from '@/hooks/useActionMessage';
-import { getAllPermissions } from '@/services/v1/permission';
 import { assignRolePermissions, getRolePermissions } from '@/services/v1/role';
+import { allPermissionsQueryOptions } from '../../permission/queries';
 import { buildPermissionTree } from '../permissionTreeUtils';
 import PermissionTree from './PermissionTree';
 import RoleLoadState from './RoleLoadState';
@@ -31,16 +31,7 @@ export default function AssignPermissionsForm({
   const sessionId = useId();
   // 权限目录跨角色复用，角色的已分配权限每次打开重新读取。
   const catalog = useQuery({
-    queryKey: ['permissions', 'all'],
-    retry: false,
-    refetchOnWindowFocus: false,
-    queryFn: async ({ signal }): Promise<API.PermissionDto[]> => {
-      const { success, data, errorMessage } = await getAllPermissions({
-        signal,
-      });
-      if (!success || !Array.isArray(data)) throw new Error(errorMessage);
-      return data;
-    },
+    ...allPermissionsQueryOptions,
     select: buildPermissionTree,
   });
   const assigned = useQuery({

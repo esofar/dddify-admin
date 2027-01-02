@@ -58,6 +58,6 @@ export default {
     'Only uppercase letters, numbers, and underscores are allowed',
   'form.rules.lowerCaseCode':
     'Only lowercase letters, numbers, and underscores are allowed',
-  'form.rules.permissionCode':
-    'Only lowercase letters, numbers, hyphens, and colons are supported',
+  'form.rules.permissionCodeFormat': 'Separate segments with colons. Each segment must start with a lowercase letter and may include digits and hyphens.',
+  'form.rules.permissionOrder': 'Enter an integer from 0 to 999.',
 };
