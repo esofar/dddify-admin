@@ -18,16 +18,16 @@ import ProFormUserSelect, {
   type UserOption,
 } from '@/components/business/ProFormUserSelect';
 import { useActionMessage } from '@/hooks/useActionMessage';
+import { allDepartmentsQueryOptions } from '@/pages/system/department/queries';
 import {
   createAnnouncement,
   getAnnouncement,
   updateAnnouncement,
 } from '@/services/v1/announcement';
-import { getAllDepartments } from '@/services/v1/department';
 import { getAllRoles } from '@/services/v1/role';
 import { requiredRule } from '@/utils/rules';
-import type { DepartmentSelectNode } from '../../department/data';
-import { toDepartmentSelectNodes } from '../../department/data';
+
+import { toDepartmentSelectNodes } from '../../department/departmentTreeUtils';
 import {
   ANNOUNCEMENT_AUDIENCE_TYPE,
   announcementAudienceValueEnum,
@@ -90,18 +90,10 @@ const AnnouncementForm: FC<AnnouncementFormProps> = ({
   const isEditing = Boolean(announcement?.id);
   const notify = isEditing ? updateMessage : createMessage;
 
-  const { data: departments = [] } = useQuery<DepartmentSelectNode[]>({
-    queryKey: ['announcements', 'departments', 'select'],
+  const { data: departments = [] } = useQuery({
+    ...allDepartmentsQueryOptions,
     enabled: open,
-    queryFn: async () => {
-      const { success, data, errorMessage } = await getAllDepartments();
-
-      if (!success || !data) {
-        throw new Error(errorMessage ?? 'Load departments failed.');
-      }
-
-      return toDepartmentSelectNodes(data);
-    },
+    select: toDepartmentSelectNodes,
   });
 
   const { data: roleValueEnum = {} } = useQuery({

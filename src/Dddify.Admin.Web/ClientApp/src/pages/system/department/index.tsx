@@ -5,79 +5,109 @@ import {
   PlusOutlined,
   UpOutlined,
 } from '@ant-design/icons';
-import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { PageContainer, ProTable } from '@ant-design/pro-components';
+import {
+  PageContainer,
+  type ProColumns,
+  ProTable,
+} from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useAccess } from '@umijs/max';
-import { Button, Modal, Space, Tag } from 'antd';
-import type { FC, Key } from 'react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { Alert, Button, Modal, Space, Tag } from 'antd';
+import { useCallback, useMemo, useState } from 'react';
 import RowActions from '@/components/business/RowActions';
 import { useActionMessage } from '@/hooks/useActionMessage';
-import { deleteDepartment, searchDepartments } from '@/services/v1/department';
-import { getLookupActiveItems } from '@/services/v1/lookup';
-import DepartmentForm from './components/DepartmentForm';
-import type { DepartmentTreeNode } from './data';
+import { deleteDepartment } from '@/services/v1/department';
+import DepartmentForm, {
+  type DepartmentFormState,
+} from './components/DepartmentForm';
+import { DEPARTMENT_PERMISSIONS, departmentStatusValueEnum } from './data';
 import {
   buildDepartmentTree,
-  DEPARTMENT_PERMISSIONS,
-  departmentStatusValueEnum,
-  toDepartmentTypeValueEnum,
-} from './data';
+  type DepartmentFilters,
+  type DepartmentTreeNode,
+  filterDepartmentTree,
+} from './departmentTreeUtils';
+import {
+  departmentListQueryOptions,
+  departmentTypesQueryOptions,
+} from './queries';
 
-const DepartmentPage: FC = () => {
+function highlight(text: string, keyword?: string) {
+  const term = keyword?.trim().toLowerCase();
+  if (!term) return text;
+  const index = text.toLowerCase().indexOf(term);
+  if (index < 0) return text;
+  const end = index + term.length;
+  return (
+    <>
+      {text.slice(0, index)}
+      <mark>{text.slice(index, end)}</mark>
+      {text.slice(end)}
+    </>
+  );
+}
+
+export default function DepartmentPage() {
   const access = useAccess();
-  const queryClient = useQueryClient();
-  const actionRef = useRef<ActionType | null>(null);
+
+  const client = useQueryClient();
   const { contextHolder, deleteMessage } = useActionMessage();
   const [modalApi, modalContextHolder] = Modal.useModal();
-  const [expandedRowKeys, setExpandedRowKeys] = useState<Key[]>([]);
-  const [allRowKeys, setAllRowKeys] = useState<Key[]>([]);
-
-  const { data: departmentTypeValueEnum = {} } = useQuery({
-    queryKey: ['departments', 'types'],
-    queryFn: async () => {
-      const { success, data, errorMessage } = await getLookupActiveItems({
-        code: 'department_type',
-      });
-
-      if (!success) {
-        throw new Error(errorMessage ?? 'Load department types failed.');
-      }
-
-      return toDepartmentTypeValueEnum(data);
-    },
+  const [form, setForm] = useState<DepartmentFormState>();
+  const [filters, setFilters] = useState<DepartmentFilters>({});
+  const [manualKeys, setManualKeys] = useState<{
+    normal?: string[];
+    search?: string[];
+  }>({});
+  const list = useQuery({
+    ...departmentListQueryOptions,
+    select: buildDepartmentTree,
   });
-
-  const reloadTable = useCallback(() => {
-    actionRef.current?.reload();
-    queryClient.invalidateQueries({ queryKey: ['departments'] });
-  }, [queryClient]);
-
+  const types = useQuery(departmentTypesQueryOptions);
+  const departmentTypeValueEnum = types.data;
+  const tree = list.data;
+  const searching = !!(
+    filters.name?.trim() ||
+    filters.isEnabled != null ||
+    filters.type
+  );
+  const { rows, branches, defaultExpandedKeys } = useMemo(
+    () => filterDepartmentTree(tree?.roots ?? [], filters),
+    [tree, filters],
+  );
+  // 搜索只影响当前视图，重置时恢复手动展开状态。
+  const view = searching ? 'search' : 'normal';
+  const expandedKeys =
+    manualKeys[view]?.filter((id) => tree?.parents.has(id)) ??
+    (searching ? branches : defaultExpandedKeys);
+  const allExpanded =
+    branches.length > 0 && expandedKeys.length === branches.length;
+  function setKeys(keys: string[]) {
+    setManualKeys((previous) => ({ ...previous, [view]: keys }));
+  }
+  function search(values: DepartmentFilters) {
+    setFilters(values);
+    setManualKeys((previous) => ({ normal: previous.normal }));
+  }
+  const reload = useCallback(() => {
+    void client.invalidateQueries({ queryKey: ['departments'] });
+  }, [client]);
   const handleDelete = useCallback(
-    (department: API.DepartmentListDto) => {
+    (record: API.DepartmentListDto) => {
       modalApi.confirm({
         title: <FormattedMessage id="department.confirm.delete.title" />,
         content: (
           <FormattedMessage id="department.confirm.delete.description" />
         ),
         okText: <FormattedMessage id="common.button.delete" />,
-        okButtonProps: {
-          danger: true,
-        },
+        okButtonProps: { danger: true },
         onOk: async () => {
-          const result = await deleteDepartment({
-            id: department.id,
-          });
-
-          if (!deleteMessage(result)) {
-            return;
-          }
-          reloadTable();
+          if (deleteMessage(await deleteDepartment({ id: record.id })))
+            reload();
         },
       });
     },
-    [deleteMessage, modalApi, reloadTable],
+    [modalApi, deleteMessage, reload],
   );
 
   const columns = useMemo<ProColumns<DepartmentTreeNode>[]>(
@@ -85,8 +115,16 @@ const DepartmentPage: FC = () => {
       {
         title: <FormattedMessage id="department.label.name" />,
         dataIndex: 'name',
-        minWidth: 160,
+        minWidth: 260,
         ellipsis: true,
+        render: (_, record) => (
+          <span
+            title={record.name}
+            style={{ fontWeight: !record.parentId ? 500 : undefined }}
+          >
+            {highlight(record.name, filters.name)}
+          </span>
+        ),
       },
       {
         title: <FormattedMessage id="department.label.type" />,
@@ -95,10 +133,10 @@ const DepartmentPage: FC = () => {
         valueType: 'select',
         valueEnum: departmentTypeValueEnum,
         render: (_, record) => {
-          const option = departmentTypeValueEnum[record.type];
+          const option = departmentTypeValueEnum?.[record.type];
 
           if (!option) {
-            return '-';
+            return record.type || '-';
           }
 
           return (
@@ -132,108 +170,134 @@ const DepartmentPage: FC = () => {
         title: <FormattedMessage id="department.label.option" />,
         dataIndex: 'option',
         valueType: 'option',
-        hideInTable: !access.hasAny(
-          DEPARTMENT_PERMISSIONS.update,
-          DEPARTMENT_PERMISSIONS.delete,
-        ),
         fixed: 'right',
-        width: 170,
+        width: 210,
+        hideInTable: !access.hasAny(...Object.values(DEPARTMENT_PERMISSIONS)),
         render: (_, record) => (
           <RowActions
             items={[
               {
-                key: 'update',
+                key: 'edit',
                 permission: DEPARTMENT_PERMISSIONS.update,
-                render: (
-                  <DepartmentForm
-                    trigger={
-                      <Button type="link" size="small" icon={<EditOutlined />}>
-                        <FormattedMessage id="common.button.update" />
-                      </Button>
-                    }
-                    department={record}
-                    typeValueEnum={departmentTypeValueEnum}
-                    onSuccess={reloadTable}
-                  />
+                icon: <EditOutlined />,
+                label: <FormattedMessage id="common.button.edit" />,
+                onClick: () => setForm({ mode: 'edit', id: record.id }),
+              },
+              {
+                key: 'createChild',
+                disabled: !record.isEnabled,
+                disabledReason: (
+                  <FormattedMessage id="department.disabledParent" />
                 ),
+                permission: DEPARTMENT_PERMISSIONS.create,
+                icon: <PlusOutlined />,
+                label: <FormattedMessage id="department.action.createChild" />,
+                onClick: () => setForm({ mode: 'create', parentId: record.id }),
               },
               {
                 key: 'delete',
                 permission: DEPARTMENT_PERMISSIONS.delete,
                 icon: <DeleteOutlined />,
                 label: <FormattedMessage id="common.button.delete" />,
-                onClick: () => handleDelete(record),
                 danger: true,
+                dropdown: true,
+                disabled: tree?.parents.has(record.id),
+                disabledReason: (
+                  <FormattedMessage id="department.tooltip.hasChildren.delete" />
+                ),
+                onClick: () => handleDelete(record),
               },
             ]}
           />
         ),
       },
     ],
-    [access, departmentTypeValueEnum, handleDelete, reloadTable],
+    [access, filters, tree, departmentTypeValueEnum, handleDelete],
   );
 
   return (
     <PageContainer title={false}>
       {contextHolder}
       {modalContextHolder}
-      <ProTable<DepartmentTreeNode, API.SearchDepartmentsParams>
-        actionRef={actionRef}
+      {types.isError && (
+        <Alert
+          type="warning"
+          showIcon
+          title={<FormattedMessage id="department.typesFailed" />}
+          action={
+            <Button onClick={() => void types.refetch()}>
+              <FormattedMessage id="common.button.retry" />
+            </Button>
+          }
+        />
+      )}
+      <ProTable<DepartmentTreeNode, DepartmentFilters>
         columns={columns}
-        scroll={{ x: 'max-content' }}
         rowKey="id"
+        scroll={{ x: 'max-content' }}
         pagination={false}
-        search={{ labelWidth: 120 }}
-        request={async (params) => {
-          const { success, data } = await searchDepartments(params);
-          const departments = (data ?? []) as API.DepartmentListDto[];
-
-          setAllRowKeys(departments.map((item) => item.id));
-
-          return {
-            data: buildDepartmentTree(departments),
-            success: success ?? false,
-          };
-        }}
+        dataSource={rows}
+        loading={list.isFetching}
+        onSubmit={search}
+        onReset={() => search({})}
+        options={{ reload: () => void list.refetch() }}
+        locale={
+          list.isError
+            ? {
+                emptyText: (
+                  <Space>
+                    <FormattedMessage id="department.form.loadFailed" />
+                    <Button size="small" onClick={() => void list.refetch()}>
+                      <FormattedMessage id="common.button.retry" />
+                    </Button>
+                  </Space>
+                ),
+              }
+            : undefined
+        }
         expandable={{
-          expandedRowKeys,
-          onExpandedRowsChange: (keys) => setExpandedRowKeys([...keys]),
+          expandedRowKeys: expandedKeys,
+          onExpandedRowsChange: (keys) => setKeys(keys.map(String)),
         }}
         headerTitle={
           <Space>
             {access.has(DEPARTMENT_PERMISSIONS.create) && (
-              <DepartmentForm
-                trigger={
-                  <Button type="primary" icon={<PlusOutlined />}>
-                    <FormattedMessage id="common.button.create" />
-                  </Button>
-                }
-                typeValueEnum={departmentTypeValueEnum}
-                onSuccess={reloadTable}
-              />
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setForm({ mode: 'create' })}
+              >
+                <FormattedMessage id="department.action.create" />
+              </Button>
             )}
             <Button
-              key="expand"
-              icon={
-                expandedRowKeys.length > 0 ? <UpOutlined /> : <DownOutlined />
-              }
-              onClick={() =>
-                setExpandedRowKeys(
-                  expandedRowKeys.length > 0 ? [] : [...allRowKeys],
-                )
-              }
+              disabled={!branches.length}
+              icon={allExpanded ? <UpOutlined /> : <DownOutlined />}
+              onClick={() => setKeys(allExpanded ? [] : branches)}
             >
-              {expandedRowKeys.length > 0 ? (
-                <FormattedMessage id="common.button.collapseAll" />
-              ) : (
-                <FormattedMessage id="common.button.expandAll" />
-              )}
+              <FormattedMessage
+                id={
+                  allExpanded
+                    ? 'common.button.collapseAll'
+                    : 'common.button.expandAll'
+                }
+              />
             </Button>
           </Space>
         }
       />
+      {form &&
+        access.has(
+          form.mode === 'edit'
+            ? DEPARTMENT_PERMISSIONS.update
+            : DEPARTMENT_PERMISSIONS.create,
+        ) && (
+          <DepartmentForm
+            state={form}
+            onClose={() => setForm(undefined)}
+            onSuccess={reload}
+          />
+        )}
     </PageContainer>
   );
-};
-
-export default DepartmentPage;
+}

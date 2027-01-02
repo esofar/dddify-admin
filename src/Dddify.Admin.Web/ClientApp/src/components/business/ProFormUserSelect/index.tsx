@@ -407,6 +407,8 @@ function UserPicker(props: PickerProps) {
 export type ProFormUserSelectProps = {
   /** 表单字段名，支持嵌套路径。 */
   name?: FormItemProps['name'];
+  /** 编辑时回显已选用户。 */
+  initialValue?: UserOption | UserOption[] | null;
   /** 表单标签。 */
   label?: FormItemProps['label'];
   /** 表单校验规则。 */
@@ -426,12 +428,18 @@ export type ProFormUserSelectProps = {
 /** 表单中的用户选择框，确认弹窗后将 UserOption 或 UserOption[] 写入表单。 */
 export default function ProFormUserSelect({
   name,
+  initialValue,
   label,
   rules,
   ...pickerProps
 }: ProFormUserSelectProps) {
   return (
-    <ProForm.Item name={name} label={label} rules={rules}>
+    <ProForm.Item
+      initialValue={initialValue}
+      name={name}
+      label={label}
+      rules={rules}
+    >
       <UserPicker {...pickerProps} />
     </ProForm.Item>
   );

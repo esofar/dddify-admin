@@ -18,7 +18,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import RowActions from '@/components/business/RowActions';
 import TagPopover from '@/components/TagPopover';
 import { useActionMessage } from '@/hooks/useActionMessage';
-import { getAllDepartments } from '@/services/v1/department';
+import { allDepartmentsQueryOptions } from '@/pages/system/department/queries';
 import {
   deleteUser,
   disableUser,
@@ -58,16 +58,9 @@ const UserPage: FC = () => {
   const [assigningUser, setAssigningUser] = useState<API.UserListDto>();
 
   const { data: departments = [] } = useQuery({
-    queryKey: ['users', 'departments', 'all'],
-    queryFn: async () => {
-      const { success, data, errorMessage } = await getAllDepartments();
+    ...allDepartmentsQueryOptions,
 
-      if (!success) {
-        throw new Error(errorMessage);
-      }
-
-      return toDepartmentTreeNodes(data);
-    },
+    select: toDepartmentTreeNodes,
   });
 
   const { data: roleValueEnum = {} } = useQuery({
