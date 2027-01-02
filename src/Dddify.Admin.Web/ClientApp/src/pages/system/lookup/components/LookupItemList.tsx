@@ -5,19 +5,18 @@ import {
   EditOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
-import type { ActionType, ProColumns } from '@ant-design/pro-components';
+import type { ProColumns } from '@ant-design/pro-components';
 import { DragSortTable } from '@ant-design/pro-components';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useAccess } from '@umijs/max';
-import { Button, Modal, Space, Tag, Tooltip } from 'antd';
-import type { FC, MutableRefObject } from 'react';
-import { useCallback, useMemo } from 'react';
+import { Alert, Button, Modal, Space, Tag, Typography, theme } from 'antd';
+import { useCallback, useMemo, useState } from 'react';
 import RowActions from '@/components/business/RowActions';
 import { useActionMessage } from '@/hooks/useActionMessage';
 import {
   deleteLookupItem,
   disableLookupItem,
   enableLookupItem,
-  getLookupItems,
   sortLookupItems,
 } from '@/services/v1/lookup';
 import {
@@ -25,20 +24,12 @@ import {
   lookupItemStatusValueEnum,
   yesOrNoValueEnum,
 } from '../data';
+import { lookupItems } from '../queries';
 import LookupItemForm from './LookupItemForm';
 
-type LookupItemListProps = {
-  lookup?: API.LookupDto;
-  actionRef?: MutableRefObject<ActionType | null>;
-  onSuccess?: () => void;
-};
-
-const LookupItemList: FC<LookupItemListProps> = ({
-  lookup,
-  actionRef,
-  onSuccess,
-}) => {
+export default function LookupItemList({ lookup }: { lookup: API.LookupDto }) {
   const access = useAccess();
+  const { token } = theme.useToken();
   const {
     contextHolder,
     disableMessage,
@@ -48,7 +39,30 @@ const LookupItemList: FC<LookupItemListProps> = ({
   } = useActionMessage();
   const [modalApi, modalContextHolder] = Modal.useModal();
 
-  const lookupId = lookup?.id;
+  const lookupId = lookup.id;
+  const [form, setForm] = useState<{ item?: API.LookupItemDto }>();
+  const client = useQueryClient();
+  const items = useQuery(lookupItems(lookupId));
+  const onSuccess = useCallback(() => {
+    void client.invalidateQueries({ queryKey: ['lookups', 'items', lookupId] });
+    void client.invalidateQueries({
+      queryKey: ['lookups', lookup.code],
+      exact: true,
+    });
+  }, [client, lookupId, lookup.code]);
+  const sort = useMutation({
+    mutationFn: (rows: API.LookupItemDto[]) =>
+      sortLookupItems(
+        { id: lookupId },
+        rows.map((row) => row.id),
+      ),
+    onSuccess: (result, rows) => {
+      if (orderMessage(result)) {
+        client.setQueryData(lookupItems(lookupId).queryKey, rows);
+        onSuccess();
+      }
+    },
+  });
 
   const handleDisable = useCallback(
     (item: API.LookupItemDto) => {
@@ -62,13 +76,12 @@ const LookupItemList: FC<LookupItemListProps> = ({
           danger: true,
         },
         onOk: async () => {
-          if (!lookupId) return;
           const result = await disableLookupItem({
             id: lookupId,
             itemId: item.id,
           });
           if (disableMessage(result)) {
-            onSuccess?.();
+            onSuccess();
           }
         },
       });
@@ -85,13 +98,12 @@ const LookupItemList: FC<LookupItemListProps> = ({
           <FormattedMessage id="lookup.item.confirm.enable.description" />
         ),
         onOk: async () => {
-          if (!lookupId) return;
           const result = await enableLookupItem({
             id: lookupId,
             itemId: item.id,
           });
           if (enableMessage(result)) {
-            onSuccess?.();
+            onSuccess();
           }
         },
       });
@@ -111,13 +123,12 @@ const LookupItemList: FC<LookupItemListProps> = ({
           danger: true,
         },
         onOk: async () => {
-          if (!lookupId) return;
           const result = await deleteLookupItem({
             id: lookupId,
             itemId: item.id,
           });
           if (deleteMessage(result)) {
-            onSuccess?.();
+            onSuccess();
           }
         },
       });
@@ -147,8 +158,16 @@ const LookupItemList: FC<LookupItemListProps> = ({
         title: <FormattedMessage id="lookup.item.label.value" />,
         dataIndex: 'value',
         minWidth: 120,
-        copyable: false,
         ellipsis: true,
+        render: (_, record) => (
+          <Typography.Text
+            style={{ fontFamily: token.fontFamilyCode, maxWidth: '100%' }}
+            ellipsis={{ tooltip: record.value }}
+            copyable
+          >
+            {record.value}
+          </Typography.Text>
+        ),
       },
       {
         title: <FormattedMessage id="lookup.item.label.isPreset" />,
@@ -172,7 +191,7 @@ const LookupItemList: FC<LookupItemListProps> = ({
           LOOKUP_PERMISSIONS.enableItem,
           LOOKUP_PERMISSIONS.deleteItem,
         ),
-        width: 240,
+        width: 130,
         fixed: 'right',
         render: (_, record) => (
           <RowActions
@@ -180,38 +199,32 @@ const LookupItemList: FC<LookupItemListProps> = ({
               {
                 key: 'updateItem',
                 permission: LOOKUP_PERMISSIONS.updateItem,
-                render: (
-                  <LookupItemForm
-                    trigger={
-                      <Button type="link" size="small" icon={<EditOutlined />}>
-                        <FormattedMessage id="common.button.update" />
-                      </Button>
-                    }
-                    lookupId={lookupId}
-                    item={record}
-                    onSuccess={onSuccess}
-                  />
-                ),
+                icon: <EditOutlined />,
+                label: <FormattedMessage id="common.button.edit" />,
+                onClick: () => setForm({ item: record }),
               },
               {
                 key: 'disableItem',
+                dropdown: true,
                 permission: LOOKUP_PERMISSIONS.disableItem,
                 visible: record.isEnabled,
                 icon: <CloseCircleOutlined />,
-                label: <FormattedMessage id="common.button.disable" />,
+                label: <FormattedMessage id="lookup.item.action.disable" />,
                 onClick: () => handleDisable(record),
-                danger: true,
               },
               {
                 key: 'enableItem',
+                dropdown: true,
                 permission: LOOKUP_PERMISSIONS.enableItem,
                 visible: !record.isEnabled,
                 icon: <CheckCircleOutlined />,
-                label: <FormattedMessage id="common.button.enable" />,
+                label: <FormattedMessage id="lookup.item.action.enable" />,
                 onClick: () => handleEnable(record),
               },
               {
                 key: 'deleteItem',
+                divider: true,
+                dropdown: true,
                 permission: LOOKUP_PERMISSIONS.deleteItem,
                 icon: <DeleteOutlined />,
                 label: <FormattedMessage id="common.button.delete" />,
@@ -227,80 +240,83 @@ const LookupItemList: FC<LookupItemListProps> = ({
         ),
       },
     ],
-    [access, handleDelete, handleDisable, handleEnable, lookupId, onSuccess],
+    [access, handleDelete, handleDisable, handleEnable, token.fontFamilyCode],
   );
 
   return (
     <>
       {contextHolder}
       {modalContextHolder}
+      {items.isError && (
+        <Alert
+          type="error"
+          showIcon
+          title={<FormattedMessage id="lookup.loadFailed" />}
+          action={
+            <Button onClick={() => void items.refetch()}>
+              <FormattedMessage id="common.button.retry" />
+            </Button>
+          }
+        />
+      )}
       <DragSortTable<API.LookupItemDto>
         rowKey="id"
         dragSortKey="sort"
-        actionRef={actionRef}
+        dataSource={sort.isPending ? sort.variables : (items.data ?? [])}
+        loading={items.isFetching || sort.isPending}
+        options={{ reload: () => void items.refetch() }}
         columns={columns}
         scroll={{ x: 'max-content' }}
         search={false}
         pagination={false}
-        onDragSortEnd={async (_, __, list) => {
-          if (!lookupId) {
-            return;
-          }
-
-          const result = await sortLookupItems(
-            { id: lookupId },
-            list.map((item) => item.id),
-          );
-
-          if (!orderMessage(result)) {
-            return;
-          }
-          onSuccess?.();
-        }}
-        request={async () => {
-          if (!lookupId) {
-            return { data: [], success: true, total: 0 };
-          }
-
-          const { success, data } = await getLookupItems({ id: lookupId });
-
-          return {
-            data: data ?? [],
-            success: success ?? false,
-          };
+        onDragSortEnd={(_, __, rows) => {
+          if (!sort.isPending && !items.isFetching) sort.mutate(rows);
         }}
         headerTitle={
           <Space>
-            {access.has(LOOKUP_PERMISSIONS.createItem) && (
-              <Tooltip
-                title={
-                  !lookupId ? (
-                    <FormattedMessage id="lookup.item.tooltip.selectLookup" />
-                  ) : undefined
-                }
+            <Space orientation="vertical" size={0}>
+              <Typography.Text
+                strong
+                ellipsis={{ tooltip: lookup.name }}
+                style={{ maxWidth: 200 }}
               >
-                <span>
-                  <LookupItemForm
-                    trigger={
-                      <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        disabled={!lookupId}
-                      >
-                        <FormattedMessage id="lookup.item.action.create" />
-                      </Button>
-                    }
-                    lookupId={lookupId}
-                    onSuccess={onSuccess}
-                  />
-                </span>
-              </Tooltip>
+                {lookup.name}
+              </Typography.Text>
+              {lookup.description && (
+                <Typography.Text
+                  type="secondary"
+                  style={{ maxWidth: 200, fontSize: 12 }}
+                  ellipsis={{ tooltip: lookup.description }}
+                >
+                  {lookup.description}
+                </Typography.Text>
+              )}
+            </Space>
+            {access.has(LOOKUP_PERMISSIONS.createItem) && (
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setForm({})}
+              >
+                <FormattedMessage id="lookup.item.action.create" />
+              </Button>
             )}
           </Space>
         }
       />
+      {form &&
+        access.has(
+          form.item
+            ? LOOKUP_PERMISSIONS.updateItem
+            : LOOKUP_PERMISSIONS.createItem,
+        ) && (
+          <LookupItemForm
+            lookupId={lookupId}
+            item={form.item}
+            onClose={() => setForm(undefined)}
+            onSuccess={onSuccess}
+          />
+        )}
     </>
   );
-};
-
-export default LookupItemList;
+}

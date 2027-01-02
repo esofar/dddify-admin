@@ -1,14 +1,11 @@
-import type { ProFormInstance } from '@ant-design/pro-components';
 import {
   DrawerForm,
   ProFormText,
   ProFormTextArea,
 } from '@ant-design/pro-components';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { FormattedMessage } from '@umijs/max';
-import { theme } from 'antd';
-import type { FC, ReactElement } from 'react';
-import { useCallback, useRef, useState } from 'react';
+
 import { useActionMessage } from '@/hooks/useActionMessage';
 import { createLookup, updateLookup } from '@/services/v1/lookup';
 import {
@@ -23,153 +20,89 @@ type LookupFormValues = {
   description?: string | null;
 };
 
-type LookupFormProps = {
-  trigger: ReactElement;
+type Props = {
   lookup?: API.LookupDto;
-  onSuccess?: () => void;
+  onClose: () => void;
+  onSuccess: () => void;
 };
 
-const LookupForm: FC<LookupFormProps> = ({ trigger, lookup, onSuccess }) => {
-  const queryClient = useQueryClient();
-  const { token } = theme.useToken();
-  const formRef = useRef<ProFormInstance<LookupFormValues> | undefined>(
-    undefined,
-  );
-  const [open, setOpen] = useState(false);
+export default function LookupForm({ lookup, onClose, onSuccess }: Props) {
   const { contextHolder, createMessage, updateMessage } = useActionMessage();
-
-  const isEditing = Boolean(lookup?.id);
-  const notify = isEditing ? updateMessage : createMessage;
-
-  const saveMutation = useMutation({
-    mutationFn: async (values: LookupFormValues) => {
-      if (isEditing && lookup?.id) {
-        const body: API.UpdateLookupRequest = {
-          name: values.name,
-          description: values.description,
-        };
-
-        return updateLookup({ id: lookup.id }, body);
-      }
-
-      const body: API.CreateLookupRequest = {
-        code: values.code,
-        name: values.name,
-        description: values.description,
-      };
-
-      return createLookup(body);
-    },
+  const notify = lookup ? updateMessage : createMessage;
+  const save = useMutation({
+    mutationFn: ({ name, code, description }: LookupFormValues) =>
+      lookup
+        ? updateLookup({ id: lookup.id }, { name, description })
+        : createLookup({ name, code, description }),
   });
-
-  const handleOpenChange = useCallback(
-    (nextOpen: boolean) => {
-      setOpen(nextOpen);
-
-      if (!nextOpen) {
-        formRef.current?.resetFields();
-        return;
-      }
-
-      if (!lookup) {
-        formRef.current?.resetFields();
-        return;
-      }
-
-      formRef.current?.setFieldsValue({
-        code: lookup.code,
-        name: lookup.name,
-        description: lookup.description,
-      });
-    },
-    [lookup],
-  );
-
   return (
     <>
       {contextHolder}
       <DrawerForm<LookupFormValues>
+        open
+        width={480}
+        layout="vertical"
+        autoComplete="off"
         title={
           <FormattedMessage
-            id={isEditing ? 'lookup.action.update' : 'lookup.action.create'}
+            id={lookup ? 'lookup.action.edit' : 'lookup.action.create'}
           />
         }
-        trigger={trigger}
-        grid
-        layout="horizontal"
-        labelCol={{ span: 5 }}
-        colProps={{ xs: 24, sm: 24 }}
-        width={560}
-        autoComplete="off"
-        formRef={formRef}
-        open={open}
-        onOpenChange={handleOpenChange}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
         onFinish={async (values) => {
-          const result = await saveMutation.mutateAsync(values);
-
-          if (!notify(result)) {
+          if (save.isPending || !notify(await save.mutateAsync(values)))
             return false;
-          }
-          queryClient.invalidateQueries({ queryKey: ['lookups'] });
-          onSuccess?.();
+          onSuccess();
           return true;
         }}
         submitter={{
-          submitButtonProps: {
-            loading: saveMutation.isPending,
+          searchConfig: {
+            submitText: <FormattedMessage id="common.button.save" />,
           },
+          submitButtonProps: { loading: save.isPending },
         }}
-        drawerProps={{
-          destroyOnHidden: true,
-          maskClosable: false,
-        }}
+        drawerProps={{ destroyOnHidden: true, mask: { closable: false } }}
       >
-        <div
-          style={{
-            width: '100%',
-            padding: `${token.paddingMD}px ${token.padding}px 0`,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            borderRadius: token.borderRadius,
+        <ProFormText
+          name="name"
+          initialValue={lookup?.name}
+          label={<FormattedMessage id="lookup.label.name" />}
+          fieldProps={{
+            showCount: true,
+            maxLength: 20,
           }}
-        >
-          <ProFormText
-            name="name"
-            label={<FormattedMessage id="lookup.label.name" />}
-            fieldProps={{
-              showCount: true,
-              maxLength: 20,
-            }}
-            rules={[requiredRule, noSpecialNoSpaceRule]}
-          />
+          rules={[requiredRule, noSpecialNoSpaceRule]}
+        />
 
-          <ProFormText
-            name="code"
-            label={<FormattedMessage id="lookup.label.code" />}
-            tooltip={<FormattedMessage id="lookup.label.code.tooltip" />}
-            disabled={isEditing}
-            fieldProps={{
-              showCount: true,
-              maxLength: 20,
-            }}
-            rules={[requiredRule, lowerCaseCodeRule]}
-          />
+        <ProFormText
+          name="code"
+          initialValue={lookup?.code}
+          label={<FormattedMessage id="lookup.label.code" />}
+          tooltip={<FormattedMessage id="lookup.label.code.tooltip" />}
+          disabled={!!lookup}
+          fieldProps={{
+            showCount: true,
+            maxLength: 20,
+          }}
+          rules={[requiredRule, lowerCaseCodeRule]}
+        />
 
-          <ProFormTextArea
-            name="description"
-            label={<FormattedMessage id="lookup.label.description" />}
-            fieldProps={{
-              showCount: true,
-              maxLength: 100,
-              autoSize: {
-                minRows: 3,
-                maxRows: 5,
-              },
-            }}
-          />
-        </div>
+        <ProFormTextArea
+          name="description"
+          initialValue={lookup?.description}
+          label={<FormattedMessage id="lookup.label.description" />}
+          fieldProps={{
+            showCount: true,
+            maxLength: 100,
+            autoSize: {
+              minRows: 3,
+              maxRows: 5,
+            },
+          }}
+        />
       </DrawerForm>
     </>
   );
-};
-
-export default LookupForm;
+}

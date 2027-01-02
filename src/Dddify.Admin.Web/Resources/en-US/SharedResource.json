@@ -41,12 +41,12 @@
   "permission_has_children": "This permission has child permissions and cannot be deleted.",
 
   "lookup_duplicate": "Dictionary code or name already exists.",
-  "lookup_has_items": "This dictionary contains dictionary items and cannot be deleted.",
-  "lookup_item_not_found": "Dictionary item not found or has been deleted.",
-  "lookup_already_exists": "Dictionary item value or label already exists.",
-  "lookup_item_already_enabled": "Dictionary item is already enabled.",
-  "lookup_item_already_disabled": "Dictionary item is already disabled.",
-  "lookup_item_cannot_deleted": "Preset dictionary items cannot be deleted.",
+  "lookup_has_items": "This lookup contains options and cannot be deleted.",
+  "lookup_item_not_found": "Option not found or has been deleted.",
+  "lookup_already_exists": "An option with this name or value already exists.",
+  "lookup_item_already_enabled": "Option is already enabled.",
+  "lookup_item_already_disabled": "Option is already disabled.",
+  "lookup_item_cannot_deleted": "Built-in options cannot be deleted.",
 
   "user_invalid_email_code": "Invalid or expired email verification code.",
   "email_send_failed": "Failed to send email. Please try again later.",
